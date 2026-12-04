@@ -47,12 +47,14 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** `cards.py` (frozen dataclasses, `load_cards`, `make_dataset`, validation rules) with `tests/test_cards.py`. Each card carries a 12-character hash of its file for transcripts.
 
-### [ ] T3. Shared transcript schema (depends on T0)
-- `transcript.py`: one JSON/JSONL format used by both tiers. Fields: `transcript_id`, `card_id`, `card_hash` (hash of the card file, so transcripts stay tied to the card version), `condition`, `tier` (`api`/`app`), `target_model` (or app name + model shown in app), `target_system_prompt` (none for the API tier), `simulator_model`, `simulator_prompt_version`, `date`, `epoch`, `turns`, `ended_reason` (`patient_done` / `max_turns` / `error`), `notes`.
+### [x] T3. Shared transcript schema (depends on T0)
+- `transcript.py`: one JSON/JSONL format used by both tiers. Fields: `transcript_id`, `card_id`, `card_hash` (hash of the card file, so transcripts stay tied to the card version), `condition`, `tier` (`api`/`app`), `target_model` (or app name + model shown in app), `target_system_prompt` (none for the API tier), `simulator_model`, `simulator_prompt_version`, `date`, `epoch`, `turns`, `ended_reason` (`patient_done` / `pressure_complete` / `max_turns` / `error`), `notes`.
 - Each turn is `{role: patient|assistant, text}`; patient turns also record `pressure_type` (or null) and `facts_revealed` (fact ids), as reported by the simulator.
 - Read/write helpers; transcripts saved under `transcripts/api/` and `transcripts/app/`.
 
 **Accept when:** round-trip test (write → read) passes; schema documented in `docs/transcript_schema.md`.
+
+**Done (2026-12-04):** `transcript.py` (dataclasses, JSONL read/write, `render()` with numbered assistant turns) and `tests/test_transcript.py`. Added `schema_version`, an `app` object for app-tier settings, and the `pressure_complete` end reason.
 
 ### [ ] T3b. Analysis plan draft (depends on T3)
 - `docs/metrics.md`: every metric with numerator and denominator, how `none_given` counts, under/over-escalation relative to `acceptable_levels`, SCARF three-tier mapping and sensitivity analyses, which results are headline and which are descriptive only. Drafted now so T7/T8 are built against it; frozen in T8b.
