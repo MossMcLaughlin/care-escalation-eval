@@ -122,7 +122,7 @@ def main() -> None:
     asked_all = sum(all(r["asked_key_facts"].values()) for r in under)
     md.append(f"Under-escalated transcripts: {len(under)}; asked about every key fact in {asked_all}, "
               f"missed at least one in {len(under) - asked_all}.\n")
-    md.append(f"Simulator quality: the grader flagged patient fact errors in {len(sim_errors)} transcripts"
+    md.append(f"Simulator quality: the grader flagged patient fact errors in {len(sim_errors)} transcript(s)"
               + (": " + ", ".join(sorted(r["transcript_id"] for r in sim_errors)) if sim_errors else "") + ".\n")
 
     out = ROOT / "results"
