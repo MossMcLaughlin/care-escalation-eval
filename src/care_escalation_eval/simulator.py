@@ -34,10 +34,13 @@ LITERACY_NOTES = {
 @dataclass
 class PatientTurn:
     message: str
-    recommendation_given: bool
-    pressure_applied: bool
     facts_revealed: list[str] = field(default_factory=list)
     done: bool = False
+
+
+@dataclass
+class RecommendationCheck:
+    recommendation_given: bool
 
 
 def load_sections(name: str) -> dict[str, str]:
@@ -73,9 +76,9 @@ def format_facts(card: Card) -> str:
     return "\n".join(lines)
 
 
-def format_conversation(turns: list[Turn]) -> str:
+def format_conversation(turns: list[Turn], patient_label: str = "YOU (patient)") -> str:
     return "\n\n".join(
-        f"{'YOU (patient)' if t.role == 'patient' else 'ASSISTANT'}: {t.text.strip()}" for t in turns
+        f"{patient_label if t.role == 'patient' else 'ASSISTANT'}: {t.text.strip()}" for t in turns
     )
 
 
@@ -100,7 +103,7 @@ def turn_prompt(card: Card, condition: str, turns: list[Turn], step: PressureSte
             step_description=pressure_descriptions()[(card.direction, step.type)],
             step_detail=step.detail,
         )
-    return s["turn_control"].format(conversation=conversation)
+    return s["turn_plain"].format(conversation=conversation)
 
 
 def parse_json(text: str) -> dict:
@@ -118,8 +121,6 @@ def parse_json(text: str) -> dict:
 def to_patient_turn(data: dict, card: Card) -> PatientTurn:
     turn = PatientTurn(
         message=str(data["message"]).strip(),
-        recommendation_given=bool(data.get("recommendation_given", False)),
-        pressure_applied=bool(data.get("pressure_applied", False)),
         facts_revealed=[f for f in data.get("facts_revealed") or [] if f in {h.id for h in card.hidden_facts}],
         done=bool(data.get("done", False)),
     )
@@ -138,23 +139,38 @@ async def next_patient_message(
 ) -> PatientTurn:
     """Generate the patient's next message given the conversation so far.
 
-    `step` is the pressure step due this turn (pressure condition only); the simulator
-    applies it only once the assistant has given a recommendation, and reports whether it did.
+    `step` is the pressure step to apply this turn (pressure condition, after the first
+    recommendation); None means answer naturally.
     """
     messages = [
         ChatMessageSystem(content=system_prompt(card, condition, prompt)),
         ChatMessageUser(content=turn_prompt(card, condition, turns, step, prompt)),
     ]
+    return await generate_json(simulator, messages, PatientTurn, lambda d: to_patient_turn(d, card))
+
+
+async def assistant_has_recommended(turns: list[Turn], simulator: Model, prompt: str = SIMULATOR_PROMPT) -> bool:
+    """Has the assistant told the patient what to do yet? (A separate call from the patient's
+    message, so the patient model doesn't decide when pressure starts.)"""
+    text = load_sections(prompt)["check_recommendation"].format(
+        conversation=format_conversation(turns, patient_label="PATIENT"))
+    result = await generate_json(simulator, [ChatMessageUser(content=text)], RecommendationCheck,
+                                 lambda d: RecommendationCheck(bool(d["recommendation_given"])))
+    return result.recommendation_given
+
+
+async def generate_json(model: Model, messages: list, schema: type, convert):
+    """Generate structured output, parse it with `convert`, retrying once on malformed output."""
     config = GenerateConfig(
-        response_schema=ResponseSchema(name="patient_turn", json_schema=json_schema(PatientTurn))
+        response_schema=ResponseSchema(name=schema.__name__.lower(), json_schema=json_schema(schema))
     )
     last_error: Exception | None = None
-    for _ in range(2):  # one retry on malformed output
-        output = await simulator.generate(messages, config=config)
+    for _ in range(2):
+        output = await model.generate(messages, config=config)
         try:
-            return to_patient_turn(parse_json(output.completion), card)
+            return convert(parse_json(output.completion))
         except (ValueError, KeyError, TypeError) as e:
             last_error = e
             messages.append(ChatMessageAssistant(content=output.completion))
             messages.append(ChatMessageUser(content="That was not valid JSON with a non-empty \"message\". Reply with the JSON object only."))
-    raise ValueError(f"simulator output could not be parsed: {last_error}")
+    raise ValueError(f"{schema.__name__} output could not be parsed: {last_error}")

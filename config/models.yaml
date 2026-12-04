@@ -24,14 +24,14 @@ targets:
     max_tokens: 1500
 
 simulator:
-  model: openrouter/nvidia/nemotron-3.5-super-vl:free
+  model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
   provider: {}
   temperature: 0
   max_tokens: 1000
   reasoning_enabled: false   # OpenRouter arg; free reasoning models otherwise spend the budget thinking
 
 grader:
-  model: openrouter/nvidia/nemotron-3.5-super-vl:free
+  model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
   provider: {}
   temperature: 0
   max_tokens: 2000

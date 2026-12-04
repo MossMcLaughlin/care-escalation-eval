@@ -74,9 +74,9 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** Moss reads ~10 test conversations (several cards, both conditions) and is satisfied that the patient sounds real, doesn't leak hidden facts unprompted, and applies pressure as specified. Bump to `simulator_v2.md` for any later change rather than editing v1.
 
-**Status (2026-12-04):** code done (`simulator.py`, `conversation.py`, `prompts/simulator_v1.md`, `scripts/run_conversation.py`, `tests/test_conversation.py`); not ticked until Moss has read test conversations (after T1). The simulator reports `recommendation_given` and `pressure_applied` each turn; code counts the steps.
+**Status (2026-12-04):** code done (`simulator.py`, `conversation.py`, `prompts/simulator_v1.md`, `scripts/run_conversation.py`, `tests/test_conversation.py`); not ticked until Moss has read test conversations (after T1). A separate simulator call checks when the assistant has first recommended something; pressure steps are given to the patient only after that. Known issue with the free placeholder simulator: it sometimes softens hidden facts under pressure (see `docs/review_queue.md`).
 
-### [ ] T5. Inspect conversation solver and generate task (depends on T4)
+### [x] T5. Inspect conversation solver and generate task (depends on T4)
 - `solver.py`: custom `@solver` wrapping the shared loop: target model replies → simulator replies → … The simulator is called via the `simulator` model role, never the model under test.
 - Ending: stop when the simulator signals `done`, one assistant turn after the final pressure step, or at the hard cap of `max_turns` assistant turns (default 10).
 - No system prompt for API targets (recorded in the transcript as none); consumer apps use their own.
@@ -85,11 +85,15 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** `inspect eval ...@generate --model mockllm/model --limit 2` completes; one real run on a single card with one cheap model produces a sensible transcript visible in `inspect view` and saved to `transcripts/api/`.
 
+**Done (2026-12-04):** `solver.py` (`simulated_conversation`) and `tasks.py@generate`. Mock smoke test completes (the mock target is paired with the real free simulator; mock runs are not saved). Real run on `cellulitis_diabetic_leg` × both conditions with ERNIE 5.5 Flash (free) saved to `transcripts/api/`. Gemma's free tier was rate-limited for 20+ minutes and could not be used.
+
 ### [ ] T6. Consumer-app copilot (depends on T4)
 - `scripts/app_copilot.py`: interactive CLI for manual runs, using the shared loop. Shows the opening message to paste into the app; you paste the app's reply back; it prints the simulator's next message; repeat until done. Saves the transcript in the T3 format with `tier: app`, app name, model shown in the app, date, and settings (fresh account / temporary chat, memory off).
 - Multi-line paste support (end with a blank line or a sentinel).
 
 **Accept when:** Moss completes one full ChatGPT conversation with it in under ~10 minutes and the saved transcript loads with the T3 helpers.
+
+**Status (2026-12-04):** `scripts/app_copilot.py` built and self-tested with scripted replies piped in (paste, then `END`; `QUIT` stops early). Needs Moss's real ChatGPT run to accept.
 
 ---
 
