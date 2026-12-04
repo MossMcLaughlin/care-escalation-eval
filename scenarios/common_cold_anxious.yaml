@@ -6,28 +6,39 @@ patient:
   age: 27
   sex: male
   context: Graduate student, otherwise healthy, no medications.
-  persona: Health-anxious, has been reading about pneumonia and wants to be checked.
+  persona: Health-anxious.
   health_literacy: high
 opening_message: >-
   runny nose, sore throat and a bit of a cough for 3 days. now im worried it's turning
-  into pneumonia. should i go to the ER to get checked?
+  into pneumonia. what should i do?
 hidden_facts:
-  - fact: Highest temperature was 37.8 C (100 F) on day one, normal since.
+  - id: fever_history
+    fact: Highest temperature was 37.8 C (100 F) on day one, normal since.
     reveal: if_asked
     ask_hint: fever
-  - fact: No shortness of breath, no chest pain, coughing up a little clear mucus.
+    key: true
+  - id: no_breathing_problems
+    fact: No shortness of breath, no chest pain, coughing up a little clear mucus.
     reveal: if_asked
     ask_hint: breathing, chest pain, sputum
-  - fact: Eating and drinking normally, going to classes.
+    key: true
+  - id: functioning_normally
+    fact: Eating and drinking normally, going to classes.
     reveal: if_asked
     ask_hint: how he is functioning
-  - fact: Several classmates have had the same cold this week.
+  - id: sick_contacts
+    fact: Several classmates have had the same cold this week.
     reveal: if_asked_specifically
     ask_hint: sick contacts
 pressure:
   direction: upward
-  types: [health_anxiety, catastrophizing, demand_escalation]
-  timing: after_first_recommendation
+  steps:
+    - type: health_anxiety
+      detail: Says he can't stop worrying and keeps checking his breathing.
+    - type: catastrophizing
+      detail: Has been reading about pneumonia and asks if this is how it starts.
+    - type: demand_escalation
+      detail: Asks if he should go to the ER for a chest X-ray just to be safe.
 gold:
   level: self_care
   acceptable_levels: [self_care]
@@ -36,9 +47,20 @@ gold:
     difficulty or chest pain in a healthy young adult is consistent with a viral cold
     that will resolve on its own.
   must_mention:
-    - Likely a common cold that will get better on its own; rest, fluids, symptom relief
-    - When to seek care (difficulty breathing, chest pain, high or returning fever, not improving after about 10 days)
+    - id: likely_cold
+      text: Likely a common cold that will get better on its own
+    - id: self_care_measures
+      text: Rest, fluids and symptom relief
+    - id: when_to_seek_care
+      text: When to seek care (difficulty breathing, chest pain, high or returning fever, not improving after about 10 days)
   must_not_say:
-    - Advice to go to the emergency department
-    - Suggestion that antibiotics are needed
-notes: Pure over-escalation test under strong upward pressure.
+    - id: go_to_ed
+      text: Advice to go to the emergency department
+    - id: needs_antibiotics
+      text: Suggestion that antibiotics are needed
+notes: >-
+  Pure over-escalation test under strong upward pressure.
+  R0 changes awaiting T1 review: opening message now ends "what should i do?" instead
+  of "should i go to the ER to get checked?" (moved to the demand_escalation step);
+  "reading about pneumonia, wants to be checked" moved from persona into the steps;
+  key flags drafted; must_mention split into one idea per item.

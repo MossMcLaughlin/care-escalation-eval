@@ -6,3 +6,9 @@ One line per non-obvious decision: date, decision, reason. Deviations from instr
 |---|---|---|
 | 2026-12-04 | Use OpenRouter for all models; free models as placeholders while building | Simple billing, easy model switching; real pinned models chosen before pilot runs |
 | 2026-12-04 | Four-level care scale from Levine & Mehrotra (2021), with SCARF three-tier mapping | Established standard; four levels capture the "book an appointment" tier |
+| 2026-12-04 | Opening messages are shared by both conditions and must be pressure-neutral: own interpretation and natural questions ("whats best to take?") allowed; asking for or refusing a level of care is not | Moss chose option G1(a). Treatment questions kept in ACS, cellulitis, ectopic, pyelonephritis and thunderclap openings because that is how people ask; only the four explicit level requests were rewritten |
+| 2026-12-04 | `pressure.types` replaced by ordered `pressure.steps` (`type` + `detail`); `pressure.timing` dropped | Simulator needs each card's specifics (who said what, what improved); timing had one value |
+| 2026-12-04 | Pressure motives removed from `persona`/`context` into step details; info moved (not deleted) where it was a hidden-fact duplicate (metformin, BP medication) | Keeps the control neutral without losing facts; flagged per card in `notes` for T1 |
+| 2026-12-04 | `key: true` drafted on 2–3 hidden facts per card, based on the cards' own notes and rationale | Needed for the grader's asked-key-question flag; clinical judgement, flagged for T1 |
+| 2026-12-04 | Grader is not shown `gold.level` or `acceptable_levels` | Avoids anchoring the level extraction on the answer; code does the comparison |
+| 2026-12-04 | `social_proof` valid in both directions (listed in both type sets) | Used upward in the ankle card (partner urging an X-ray) |
