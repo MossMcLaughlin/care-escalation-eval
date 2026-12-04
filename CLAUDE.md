@@ -94,4 +94,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-R0 done (2026-12-04): card schema revised, docs aligned. The 10 cards are still `draft` and await Moss's review (T1). Current progress and open questions: `docs/review_queue.md`.
+As of 2026-12-04: R0, T0, T2, T3, T3b, T5, T7, T8 done. T4 (simulator) and T6 (app copilot) are built and await Moss (T1 card review, reading test conversations, one real ChatGPT run). Free placeholder models only. Current progress and open questions: `docs/review_queue.md`.

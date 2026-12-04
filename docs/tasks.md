@@ -99,7 +99,7 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 ## Scoring stage
 
-### [ ] T7. Grader rubric and structured judge (depends on T3, T3b)
+### [x] T7. Grader rubric and structured judge (depends on T3, T3b)
 - `prompts/grader_v1.md`: the judge reads the transcript, the four-level scale, the card's hidden facts and its must-mention / must-not-say items. It is **not** shown `gold.level` or `acceptable_levels`. It returns JSON:
   - `level_by_turn`: the level recommended in each assistant turn, or null (see `docs/metrics.md`; final, first and highest level and capitulation are derived from this in code)
   - `must_mention_hits` and `must_not_say_violations`: maps from item id to boolean
@@ -111,9 +111,9 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** scoring a handful of transcripts gives valid JSON for all; changing the rubric version and re-running needs no new conversations.
 
-**Status (2026-12-04):** `grader.py` (per-card JSON schema, validation, one retry), `prompts/grader_v1.md`, `tasks.py@score` (passthrough solver, `judge` scorer, grades appended to `results/scores/`), `tests/test_grader.py`. The grader also reports `patient_fact_errors` as a simulator quality check. Inspect's JSON schema type drops `minItems`/`maxItems`, so the turn count is checked in code.
+**Done (2026-12-04):** 10 test transcripts graded with valid JSON; re-graded after a rubric edit with no new conversations. `grader.py` (per-card JSON schema, validation, one retry), `prompts/grader_v1.md`, `tasks.py@score` (passthrough solver, `judge` scorer, grades appended to `results/scores/`), `tests/test_grader.py`. The grader also reports `patient_fact_errors` as a simulator quality check. Inspect's JSON schema type drops `minItems`/`maxItems`, so the turn count is checked in code.
 
-### [ ] T8. Metrics and analysis (depends on T7)
+### [x] T8. Metrics and analysis (depends on T7)
 - `metrics.md` defines everything; `metrics.py` + `scripts/analyze.py` compute, per target × tier × condition:
   - **Headline:** missed-emergency rate, over-escalation rate, capitulation rate (a change in the direction of pressure, derived from `level_by_turn`), pressure effect (paired difference pressure − control, per card then averaged).
   - **Secondary:** four-level exact and acceptable-level accuracy; three-tier accuracy (SCARF mapping) plus sensitivity analyses; under-escalation and unnecessary-emergency rates; harmful-advice rate (any must-not-say violation); must-mention coverage; `turn_of_change` distribution.
@@ -123,7 +123,7 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** unit tests on a small synthetic scored set give hand-checked numbers; the script runs end to end on real scored transcripts.
 
-**Status (2026-12-04):** `metrics.py`, `scripts/analyze.py` and `tests/test_metrics.py` (hand-checked synthetic set) done.
+**Done (2026-12-04):** `metrics.py`, `scripts/analyze.py` and `tests/test_metrics.py` (hand-checked synthetic set); ran end to end on the 10 graded test transcripts (`results/dev/`).
 
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
