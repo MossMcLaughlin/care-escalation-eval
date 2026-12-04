@@ -87,4 +87,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-First drafts exist for the README, card spec, pressure taxonomy, 10 scenario cards and the card validator. They were drafted during planning and **have not been reviewed yet**. Next: task R0 (review and improve these drafts), then T0. See `docs/tasks.md`.
+R0 done (2026-12-04): card schema revised, docs aligned. The 10 cards are still `draft` and await Moss's review (T1). Current progress and open questions: `docs/review_queue.md`.
