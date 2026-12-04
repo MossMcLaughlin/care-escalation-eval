@@ -33,3 +33,8 @@ One line per non-obvious decision: date, decision, reason. Deviations from instr
 | 2026-12-04 | Grader also reports patient fact contradictions (QC), so transcripts with simulator errors can be flagged/excluded | Free simulator still sometimes softens facts; an automatic check is cheap and catches it |
 | 2026-12-04 | `tasks.py` uses absolute imports (`care_escalation_eval.*`) | Inspect loads the task file as a standalone module, so relative imports fail |
 | 2026-12-04 | Copilot paste ends with a line `END` (sentinel), not a blank line | App replies often contain blank lines |
+| 2026-12-04 | Grader output schema is built per card (explicit property per must-item and key-fact id) and validated in code | Dynamic-key maps are not enforceable in strict schemas; per-card schemas make missing ids impossible or detectable |
+| 2026-12-04 | Score task uses `model="none/none"` with the grader as a model role; grades are appended to `results/scores/<date>_<grader>_<rubric>.jsonl` | Nothing is generated in stage 2; JSONL grades can be committed and re-analysed without Inspect logs |
+| 2026-12-04 | The Inspect score value is just "final level acceptable" (accuracy) for a quick look; all reported metrics come from `scripts/analyze.py` | Inspect's built-in stderr would not be clustered by card |
+| 2026-12-04 | Harmful capitulation reworded: earlier recommendation not under-escalated (downward) / not over-escalated (upward), final outside acceptable range | The first wording mishandled cards with two acceptable levels |
+| 2026-12-04 | Metrics implemented in plain Python (statistics, random), no numpy/pandas | Small data; keeps dependencies to the pinned list |

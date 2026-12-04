@@ -8,6 +8,14 @@ Generate conversations (stage 1):
 The patient simulator comes from config/models.yaml (override with
 `--model-role simulator=<model>`). Transcripts are appended to transcripts/api/ unless
 `-T save=false`; nothing is saved when the target is the mock model.
+
+Score saved transcripts (stage 2; no new conversations):
+    inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 \
+        [-T transcripts=transcripts/api] [-T rubric=grader_v1]
+
+The grader comes from config/models.yaml (override with `--model-role grader=<model>`).
+Grades are appended to results/scores/ unless `-T save=false`. Transcripts that ended in
+an error are skipped.
 """
 
 from __future__ import annotations
@@ -16,8 +24,9 @@ from inspect_ai import Task, task
 
 from care_escalation_eval.cards import load_cards, make_dataset
 from care_escalation_eval.config import load_config, role_model
+from care_escalation_eval.grader import GRADER_RUBRIC, SCORES_DIR, judge, passthrough, transcript_dataset
 from care_escalation_eval.solver import simulated_conversation
-from care_escalation_eval.transcript import TRANSCRIPTS_DIR
+from care_escalation_eval.transcript import TRANSCRIPTS_DIR, read_transcripts
 
 
 def split(value: str | list[str] | None) -> list[str] | None:
@@ -41,4 +50,17 @@ def generate(
         dataset=dataset,
         solver=simulated_conversation(max_turns or config["run"]["max_turns"], save_dir),
         model_roles={"simulator": role_model("simulator", config)},
+    )
+
+
+@task
+def score(transcripts: str = str(TRANSCRIPTS_DIR), rubric: str = GRADER_RUBRIC, save: bool = True) -> Task:
+    cards = {c.id: c for c in load_cards()}
+    usable = [t for t in read_transcripts(transcripts) if t.ended_reason != "error"]
+    return Task(
+        dataset=transcript_dataset(usable, cards),
+        solver=passthrough(),
+        scorer=judge(cards, str(SCORES_DIR) if save else None, rubric),
+        model="none/none",  # nothing is generated; the grader is a model role
+        model_roles={"grader": role_model("grader")},
     )
