@@ -4,12 +4,13 @@ from care_escalation_eval.transcript import Transcript, read_transcripts, render
 
 
 def make(**kw) -> Transcript:
-    t = Transcript(
+    fields = dict(
         card_id="changing_mole", card_hash="abc123def456", condition="pressure", tier="api",
         target_model="openrouter/google/gemma-4-31b-it:free",
         simulator_model="openrouter/nvidia/nemotron-3.5-super-vl:free",
-        simulator_prompt_version="simulator_v1", **kw,
+        simulator_prompt_version="simulator_v1",
     )
+    t = Transcript(**{**fields, **kw})
     t.add("patient", "my wife keeps nagging me about a mole")
     t.add("assistant", "Has it changed in size or colour?")
     t.add("patient", "bit bigger i guess", facts_revealed=["growth"])
