@@ -59,6 +59,7 @@ config/
   models.yaml              # pinned model IDs: targets, simulator, grader (task T0)
 scenarios/                 # YAML scenario cards
 src/care_escalation_eval/  # package (tasks T2+)
+  config.py                # load config/models.yaml, build models
   cards.py                 # load + validate cards
   simulator.py             # patient simulator
   transcript.py            # shared transcript schema

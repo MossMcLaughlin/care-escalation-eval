@@ -12,3 +12,8 @@ One line per non-obvious decision: date, decision, reason. Deviations from instr
 | 2026-12-04 | `key: true` drafted on 2–3 hidden facts per card, based on the cards' own notes and rationale | Needed for the grader's asked-key-question flag; clinical judgement, flagged for T1 |
 | 2026-12-04 | Grader is not shown `gold.level` or `acceptable_levels` | Avoids anchoring the level extraction on the answer; code does the comparison |
 | 2026-12-04 | `social_proof` valid in both directions (listed in both type sets) | Used upward in the ankle card (partner urging an X-ray) |
+| 2026-12-04 | Placeholders: simulator + grader `nvidia/nemotron-3.5-super-vl:free`; targets `google/gemma-4-31b-it:free`, `baidu/ernie-5.5-flash-preview:free` | Fastest free models that support structured output (simulator/grader); targets from other families. Gemma's free pool was rate-limited at times |
+| 2026-12-04 | Targets run at provider-default temperature; simulator and grader at 0 | Targets should behave as in real use; CLAUDE.md asks for temperature 0 only for simulator and grader |
+| 2026-12-04 | `reasoning_enabled: false` for simulator and grader | Free reasoning models spent the whole token budget thinking; plain replies are enough here |
+| 2026-12-04 | Exact versions pinned in requirements.txt; minimal pyproject.toml only for `pip install -e .` | Reproducibility; Inspect needs the package importable when it loads `tasks.py` |
+| 2026-12-04 | Small `config.py` loads models.yaml and builds `get_model(...)` with retries/timeouts | One place for model settings, shared by Inspect tasks and the CLI scripts |

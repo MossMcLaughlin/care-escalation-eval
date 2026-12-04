@@ -17,12 +17,14 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 ## Setup
 
-### [ ] T0. Environment and config
+### [x] T0. Environment and config
 - Python 3.11+ environment (uv preferred, plain venv is fine). Add to `requirements.txt`: `inspect-ai`, `pyyaml`, `python-dotenv`, `pytest`, `openai` (Inspect's OpenRouter provider uses the OpenAI client).
 - `.env.example` with `OPENROUTER_API_KEY`. Real `.env` is gitignored.
 - `config/models.yaml` with three sections: `targets` (models under test), `simulator` (one pinned model), `grader` (one pinned model). All via OpenRouter. **For now use free OpenRouter models as placeholders**; real, pinned paid models are chosen in T8b and only change this file. Add `temperature`, `max_tokens`, `max_turns` and a low default `max_connections` (free models allow ~20 requests/minute). Include a field for pinning the OpenRouter backend provider with fallbacks disabled.
 
 **Accept when:** dependencies install in a fresh environment; `inspect --version` runs; one trivial call to a free OpenRouter model through Inspect succeeds; `python scripts/validate_cards.py` passes; no secrets are committed.
+
+**Done (2026-12-04):** versions pinned in `requirements.txt`, which also installs the package (`-e .`, minimal `pyproject.toml`). `src/care_escalation_eval/config.py` builds models from `config/models.yaml`. Placeholders: Nemotron 3.5 Super (free) as simulator and grader; Gemma 4 31B and ERNIE 5.5 Flash (free) as targets. Provider routing left empty for free models.
 
 ### [ ] T1. Review the draft cards **[Moss]** (after R0; before T4 tuning)
 - Read all 10 cards. Check gold level, acceptable levels, rationale, hidden facts, `key` flags, pressure step details, must-mention and must-not-say against your clinical judgement and published guidance.

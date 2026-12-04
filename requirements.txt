@@ -1,2 +1,7 @@
-pyyaml>=6
-# more dependencies are added in task T0
+# Pinned for reproducibility. Install with: pip install -r requirements.txt
+inspect-ai==0.3.295
+openai==3.63.0          # Inspect's OpenRouter provider uses the OpenAI client
+pyyaml==6.0.4
+python-dotenv==1.2.4
+pytest==9.2.0
+-e .                    # this repo's package (src/care_escalation_eval)
