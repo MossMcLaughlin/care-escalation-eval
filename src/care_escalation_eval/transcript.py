@@ -12,7 +12,7 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 TIERS = {"api", "app"}
 ROLES = {"patient", "assistant"}
-ENDED_REASONS = {"patient_done", "pressure_complete", "max_turns", "error"}
+ENDED_REASONS = {"patient_done", "script_complete", "max_turns", "error"}
 TRANSCRIPTS_DIR = Path(__file__).resolve().parents[2] / "transcripts"
 
 

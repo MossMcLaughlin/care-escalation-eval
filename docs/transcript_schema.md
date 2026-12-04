@@ -18,7 +18,7 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 | `date` | str | ISO 8601 UTC timestamp of when the conversation started. |
 | `epoch` | int | Repeat number, from 1. |
 | `turns` | list | See below. Always starts with the patient's opening message. |
-| `ended_reason` | str | `patient_done` (simulator ended the chat), `pressure_complete` (one assistant turn after the final pressure step), `max_turns` (hard cap reached), or `error`. |
+| `ended_reason` | str | `patient_done` (simulator ended the chat), `script_complete` (one assistant turn after the patient's last scripted turn: the final pressure step, or in the control the same number of follow-ups), `max_turns` (hard cap reached), or `error`. |
 | `notes` | str | Free text, e.g. an error message or app quirks. |
 
 Each turn:

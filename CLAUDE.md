@@ -62,6 +62,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   config.py                # load config/models.yaml, build models
   cards.py                 # load + validate cards
   simulator.py             # patient simulator
+  conversation.py          # conversation loop shared by solver, run_conversation and app copilot
   transcript.py            # shared transcript schema
   solver.py                # Inspect multi-turn conversation solver
   grader.py                # rubric + structured judge
