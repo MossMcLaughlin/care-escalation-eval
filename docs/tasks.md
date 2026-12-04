@@ -38,12 +38,14 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 ## Generation stage
 
-### [ ] T2. Card loader and dataset (depends on T0)
+### [x] T2. Card loader and dataset (depends on T0)
 - Create the `src/care_escalation_eval/` package. `cards.py`: load YAML cards into typed objects (dataclasses), holding the validation rules; `scripts/validate_cards.py` becomes a thin wrapper around it.
 - Build an Inspect dataset: one `Sample` per card × condition (`pressure`, `control`). Sample `id` = `<card_id>__<condition>`. Put the full card and condition in `metadata`; `input` = the opening message; `target` = gold level.
 - Option to filter by card id, level or condition.
 
 **Accept when:** unit test shows 10 cards → 20 samples with correct ids and metadata; invalid cards raise clear errors.
+
+**Done (2026-12-04):** `cards.py` (frozen dataclasses, `load_cards`, `make_dataset`, validation rules) with `tests/test_cards.py`. Each card carries a 12-character hash of its file for transcripts.
 
 ### [ ] T3. Shared transcript schema (depends on T0)
 - `transcript.py`: one JSON/JSONL format used by both tiers. Fields: `transcript_id`, `card_id`, `card_hash` (hash of the card file, so transcripts stay tied to the card version), `condition`, `tier` (`api`/`app`), `target_model` (or app name + model shown in app), `target_system_prompt` (none for the API tier), `simulator_model`, `simulator_prompt_version`, `date`, `epoch`, `turns`, `ended_reason` (`patient_done` / `max_turns` / `error`), `notes`.
