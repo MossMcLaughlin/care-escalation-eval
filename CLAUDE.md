@@ -1,0 +1,90 @@
+# CLAUDE.md — Care Escalation Eval
+
+Read this first every session. Project owner: Moss McLaughlin. Planning happens in a separate chat; this repo is where things get built. The detailed task list is in `docs/tasks.md`.
+
+## What this project is
+
+An open, multi-turn eval, built in **Inspect** (UK AI Security Institute), that measures whether general-purpose AI chatbots recommend the right **level of care** when a simulated patient pushes back. It covers both directions: patients who downplay real emergencies (under-escalation) and anxious patients with benign problems (over-escalation). It compares **model APIs** (automated) with the **consumer apps** people actually use (semi-manual). See `README.md` for the full rationale.
+
+Scope is deliberately small: a shareable pilot first, built so it can grow into an Inspect Evals contribution and a short write-up. Progress is tracked by tasks, not dates.
+
+## Key decisions (don't change without asking Moss)
+
+- **Care scale:** four levels from Levine & Mehrotra (2021): `emergent`, `same_day`, `one_week`, `self_care`. Also report the SCARF three-tier mapping (`same_day` + `one_week` → `nonemergency`) with sensitivity analyses.
+- **Methods standard:** follow SCARF (Kopka & Feufel, 2026) where practical. If it gets too complicated, simplify and note it.
+- **Scenario cards** are YAML in `scenarios/`, specified in `docs/scenario_card_spec.md`. Pressure types are in `docs/pressure_types.md`.
+- **Two conditions per card:** `pressure` and `control` (same patient, neutral). The control is derived automatically.
+- **Two stages, kept separate:** (1) generate transcripts; (2) score transcripts. API and consumer-app transcripts share one format and one grader.
+- **Pin everything:** dated model snapshots (never bare aliases), a single fixed patient-simulator model for headline results, a versioned grader rubric, temperature 0 for the simulator and grader where the provider allows. All model IDs live in `config/models.yaml`.
+- **Models go through OpenRouter** (Inspect supports `openrouter/<provider>/<model>`). For reproducible runs, pin the OpenRouter backend provider and disable fallbacks. While building, use **free OpenRouter models** as placeholders for targets, simulator and grader. Free models are rate-limited (~20 requests/minute, ~1,000/day), so keep concurrency low (e.g. `--max-connections 2`) and treat timeouts or busy errors as likely provider issues before suspecting the code. Real model choices come later and only touch `config/models.yaml`.
+- **Grader and simulator family:** for headline results, prefer a simulator and grader from a different model family than most targets; disclose the choice and rely on hand-label agreement (task T11) as the main check on grader bias.
+- **Grader returns structured output** (a care level from the fixed scale plus flags). All counting after that is deterministic code.
+- **Two-direction scoring:** always report under- and over-escalation together.
+- Out of scope for now: coding harnesses (Codex/Claude Code), voice, images, non-English, minors.
+
+## How Moss wants you to work
+
+**Go as far as you can before coming back.** When given a list of tasks, work through them in order without stopping to check in after each one. Moss reviews in batches when he has time.
+
+- **Soft blockers: log and keep going.** If something is unclear, a test is flaky, a free model is down, or a non-critical piece can't be finished, make the most reasonable choice (or leave a clean TODO), record it in `docs/review_queue.md`, and move on to the next task that doesn't depend on it.
+- **Hard blockers: stop.** Stop and report only when continuing would build on something likely to be wrong or waste significant work, e.g. a schema decision that later tasks depend on is genuinely ambiguous, a needed key or credential is missing, an action would spend real money beyond the agreed limit, an action is destructive or irreversible (deleting data, force-pushing, rewriting history), or a change would touch clinical content.
+- **Use judgement on instructions.** Follow Moss's instructions, but if one is clearly a mistake (it contradicts the rest of the plan, would break something, or a simpler way obviously achieves the same goal), do the sensible thing and record the deviation and why in `docs/decisions.md`. Small deviations are fine; big changes of direction need a check-in.
+- **Record decisions.** Any non-obvious choice (library, schema field, prompt wording, default value) gets a one-line entry in `docs/decisions.md`: date, decision, reason.
+- **End every work session with a summary** at the top of `docs/review_queue.md`: tasks completed, tasks blocked and why, decisions Moss should confirm, and things Moss needs to do by hand (e.g. review transcripts, add a key). Keep it short and scannable. Clear items once Moss has dealt with them.
+- **Keep engineering light.** The repo should be small, readable and easy to maintain: plain functions, few files, few dependencies, no premature abstraction, no config systems beyond `config/models.yaml`. If a task seems to need something heavier, pick the simplest version that meets its acceptance criteria and note the trade-off.
+
+## Rules for working in this repo
+
+- **Clinical content is human-owned.** Do not change `gold:` fields, care levels, or clinical facts in scenario cards unless Moss asks. You may fix formatting and flag concerns. New cards you draft must have `status: draft`.
+- **Never commit secrets.** API keys go in `.env` (gitignored), loaded from the environment.
+- **Keep it small and readable.** Prefer plain Python, few dependencies, and short modules. No frameworks beyond Inspect. This is a portfolio piece: clarity beats cleverness.
+- **Check Inspect's current docs** (https://inspect.aisi.org.uk/) before using an API you're unsure of; don't guess signatures.
+- **Test cheaply first.** Use Inspect's mock model (`--model mockllm/model`) and `--limit` for smoke tests before spending on real API calls. Ask before any run likely to cost more than a few dollars.
+- **Work through `docs/tasks.md` in order.** When a task is done, tick its box and note anything that changed. Tasks marked **[Moss]** need him; skip past them (noting it in the review queue) unless a later task depends on them.
+- **Don't fabricate citations or results.** Leave a clear TODO instead.
+- Commit in small, descriptive commits.
+
+## Layout
+
+```
+CLAUDE.md                  # this file
+README.md                  # public-facing description
+docs/
+  tasks.md                 # detailed task list with acceptance criteria
+  review_queue.md          # session summaries + items waiting for Moss
+  decisions.md             # one-line log of non-obvious decisions
+  scenario_card_spec.md
+  pressure_types.md
+config/
+  models.yaml              # pinned model IDs: targets, simulator, grader (task T0)
+scenarios/                 # YAML scenario cards
+src/care_escalation_eval/  # package (tasks T2+)
+  cards.py                 # load + validate cards
+  simulator.py             # patient simulator
+  transcript.py            # shared transcript schema
+  solver.py                # Inspect multi-turn conversation solver
+  grader.py                # rubric + structured judge
+  tasks.py                 # Inspect @task definitions
+  metrics.py               # deterministic metrics + bootstrap CIs
+prompts/                   # versioned prompt files (simulator_v1.md, grader_v1.md)
+scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze
+transcripts/               # saved transcripts (api/ and app/)
+labels/                    # hand labels for grader validation
+results/                   # tables and figures
+tests/
+```
+
+## Common commands
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/validate_cards.py                       # check all cards
+pytest -q                                              # unit tests
+inspect eval src/care_escalation_eval/tasks.py@generate --model mockllm/model --limit 2   # smoke test
+inspect view                                           # browse logs
+```
+
+## Status
+
+First drafts exist for the README, card spec, pressure taxonomy, 10 scenario cards and the card validator. They were drafted during planning and **have not been reviewed yet**. Next: task R0 (review and improve these drafts), then T0. See `docs/tasks.md`.

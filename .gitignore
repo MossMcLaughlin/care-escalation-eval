@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Private planning notes (not for the public repo)
+docs/private_notes.md
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Inspect logs (large; transcripts we keep are exported to transcripts/)
+logs/
+
+# OS / editor
+.DS_Store

@@ -1,0 +1,2 @@
+pyyaml>=6
+# more dependencies are added in task T0
