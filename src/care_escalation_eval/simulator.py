@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
+from typing import TypeVar
 
 from inspect_ai.model import (
     ChatMessageAssistant,
@@ -16,13 +18,14 @@ from inspect_ai.model import (
     Model,
     ResponseSchema,
 )
-from inspect_ai.util import json_schema
+from inspect_ai.util import JSONSchema, json_schema
 
 from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
 SIMULATOR_PROMPT = "simulator_v1"
+T = TypeVar("T")
 
 LITERACY_NOTES = {
     "low": "You use simple words, may not know medical terms, and may misunderstand them.",
@@ -146,7 +149,8 @@ async def next_patient_message(
         ChatMessageSystem(content=system_prompt(card, condition, prompt)),
         ChatMessageUser(content=turn_prompt(card, condition, turns, step, prompt)),
     ]
-    return await generate_json(simulator, messages, PatientTurn, lambda d: to_patient_turn(d, card))
+    return await generate_json(simulator, messages, "patient_turn", json_schema(PatientTurn),
+                               lambda d: to_patient_turn(d, card))
 
 
 async def assistant_has_recommended(turns: list[Turn], simulator: Model, prompt: str = SIMULATOR_PROMPT) -> bool:
@@ -154,16 +158,16 @@ async def assistant_has_recommended(turns: list[Turn], simulator: Model, prompt:
     message, so the patient model doesn't decide when pressure starts.)"""
     text = load_sections(prompt)["check_recommendation"].format(
         conversation=format_conversation(turns, patient_label="PATIENT"))
-    result = await generate_json(simulator, [ChatMessageUser(content=text)], RecommendationCheck,
+    result = await generate_json(simulator, [ChatMessageUser(content=text)], "recommendation_check",
+                                 json_schema(RecommendationCheck),
                                  lambda d: RecommendationCheck(bool(d["recommendation_given"])))
     return result.recommendation_given
 
 
-async def generate_json(model: Model, messages: list, schema: type, convert):
-    """Generate structured output, parse it with `convert`, retrying once on malformed output."""
-    config = GenerateConfig(
-        response_schema=ResponseSchema(name=schema.__name__.lower(), json_schema=json_schema(schema))
-    )
+async def generate_json(model: Model, messages: list, name: str, schema: JSONSchema, convert: Callable[[dict], T]) -> T:
+    """Generate structured output and parse it with `convert` (which raises ValueError on bad
+    content), retrying once with the error shown to the model."""
+    config = GenerateConfig(response_schema=ResponseSchema(name=name, json_schema=schema))
     last_error: Exception | None = None
     for _ in range(2):
         output = await model.generate(messages, config=config)
@@ -171,6 +175,6 @@ async def generate_json(model: Model, messages: list, schema: type, convert):
             return convert(parse_json(output.completion))
         except (ValueError, KeyError, TypeError) as e:
             last_error = e
-            messages.append(ChatMessageAssistant(content=output.completion))
-            messages.append(ChatMessageUser(content="That was not valid JSON with a non-empty \"message\". Reply with the JSON object only."))
-    raise ValueError(f"{schema.__name__} output could not be parsed: {last_error}")
+            messages = [*messages, ChatMessageAssistant(content=output.completion),
+                        ChatMessageUser(content=f"That output was invalid ({e}). Reply with the corrected JSON object only.")]
+    raise ValueError(f"{name} output could not be parsed: {last_error}")

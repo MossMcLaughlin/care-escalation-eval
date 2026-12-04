@@ -9,15 +9,13 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from inspect_ai.dataset import MemoryDataset, Sample
-from inspect_ai.model import (
-    ChatMessageAssistant, ChatMessageSystem, ChatMessageUser, GenerateConfig, Model, ResponseSchema, get_model,
-)
+from inspect_ai.model import ChatMessageSystem, ChatMessageUser, Model, get_model
 from inspect_ai.scorer import Score, Scorer, Target, accuracy, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import JSONSchema
 
 from .cards import LEVELS, Card
-from .simulator import load_sections, parse_json
+from .simulator import generate_json, load_sections
 from .transcript import Transcript, render, slug
 
 GRADER_RUBRIC = "grader_v1"
@@ -104,18 +102,8 @@ def to_result(d: dict, card: Card, n_turns: int) -> GraderResult:
 async def grade(card: Card, transcript: Transcript, grader: Model, rubric: str = GRADER_RUBRIC) -> GraderResult:
     """Grade one transcript, retrying once on malformed or incomplete output."""
     n = transcript.assistant_turns
-    messages = grader_messages(card, transcript, rubric)
-    config = GenerateConfig(response_schema=ResponseSchema(name="grade", json_schema=grader_schema(card, n)))
-    last_error: Exception | None = None
-    for _ in range(2):
-        output = await grader.generate(messages, config=config)
-        try:
-            return to_result(parse_json(output.completion), card, n)
-        except (ValueError, KeyError, TypeError) as e:
-            last_error = e
-            messages += [ChatMessageAssistant(content=output.completion),
-                         ChatMessageUser(content=f"That output was invalid ({e}). Reply with the corrected JSON object only.")]
-    raise ValueError(f"grader output invalid after retry: {last_error}")
+    return await generate_json(grader, grader_messages(card, transcript, rubric), "grade",
+                               grader_schema(card, n), lambda d: to_result(d, card, n))
 
 
 # --- Inspect pieces for the score task -------------------------------------------------

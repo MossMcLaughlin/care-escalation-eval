@@ -79,11 +79,16 @@ tests/
 ## Common commands
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python -m venv .venv && source .venv/bin/activate      # or: uv venv .venv
+pip install -r requirements.txt                        # also installs this package (-e .)
 python scripts/validate_cards.py                       # check all cards
-pytest -q                                              # unit tests
-inspect eval src/care_escalation_eval/tasks.py@generate --model mockllm/model --limit 2   # smoke test
+pytest -q                                              # unit tests (offline)
+python scripts/run_conversation.py thunderclap_headache [--condition control] [--target <model>]   # one conversation, printed
+inspect eval src/care_escalation_eval/tasks.py@generate --model mockllm/model --limit 2            # smoke test (mock target, real free simulator)
+inspect eval src/care_escalation_eval/tasks.py@generate --model openrouter/<provider>/<model> --max-connections 2 [-T cards=a,b] [--epochs 3]
+inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 [-T transcripts=transcripts/api]
+python scripts/analyze.py --name <name>                # results/<name>.md + .csv
+python scripts/app_copilot.py <card_id> --condition pressure --app chatgpt --app-model "<model shown>"
 inspect view                                           # browse logs
 ```
 
