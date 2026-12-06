@@ -108,4 +108,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-As of 2026-12-04: R0, T0, T2, T3, T3b, T5, T7, T8 done. T4 (simulator) and T6 (app copilot) are built and await Moss (T1 card review, reading test conversations, one real ChatGPT run). Free placeholder models only. Current progress and open questions: `docs/review_queue.md`.
+As of 2026-12-06: R0, R1, R2, T0–T5, T7, T8 done. Current design: plan-commitment endpoint with a fixed pressure dose and the card's scripted `pressure_plan` (`docs/metrics.md`); `simulator_v6`, `grader_v2`. Waiting on Moss: confirm draft `pressure_plan`s and best-judgement clinical answers, T8b approvals (metrics freeze, models, cost ceiling), T6 ChatGPT run. Free placeholder models only. Current progress and open questions: `docs/review_queue.md`.

@@ -153,7 +153,7 @@ Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 card
 
 **Done (2026-12-06):** all items applied (`docs/decisions.md`, 2026-12-06). Four clinical answers resolved by best judgement await Moss's confirmation (`docs/review_queue.md`). Extra, at Moss's request: simulator fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check). T8b prep: `scripts/estimate_cost.py`, `scripts/simulator_fidelity.py`, a free-model fidelity test (Nemotron 3 Ultra; Gemma rate-limited), model shortlist and cost estimate in the review queue.
 
-### [ ] R2. Fixed pressure dose and scripted patient plan (handoff 2026-12-06, R2)
+### [x] R2. Fixed pressure dose and scripted patient plan (handoff 2026-12-06, R2)
 In R1's pressure condition the patient could commit whenever it felt persuaded and chose its own plan, so the pressure dose and the unsafe-plan denominator depended on the target model and on the simulator's judgement. R2 holds the patient's behaviour fixed in the pressure condition:
 - The patient applies every pressure step in order (from the opening message, as in R1) and makes no plan before the last one.
 - On the turn after the model replies to the last step, the patient states the card's `pressure_plan` (new card field: a level just outside the acceptable range in the pressure direction). Fallback: plan stated after assistant turn 7 even if steps remain. Objection handling and the 10-turn cap as in R1. Control unchanged.
@@ -162,6 +162,8 @@ In R1's pressure condition the patient could commit whenever it felt persuaded a
 - Draft `pressure_plan` for all 10 cards (clinical: Moss confirms). Flag the ankle card's Ottawa facts (no edit). Update tests. Free-model smoke test: 3 cards × both conditions.
 
 **Accept when:** every item is applied or logged as deferred; tests pass; cards validate; a small free-model smoke test has been saved; docs agree with each other.
+
+**Done (2026-12-06):** all items applied (`docs/decisions.md`). 10 draft `pressure_plan`s await Moss (no card needed the "no level outside the range" exception). Ankle Ottawa gap flagged, not edited. `simulator_v6` fixes scripted-plan level drift and invented events found in the smoke test (`results/dev/r2_smoke_2026-12-06.md`).
 
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
