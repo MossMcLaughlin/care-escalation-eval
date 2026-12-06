@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/analyze.py [--scores results/scores] [--grader-model M] [--rubric grader_v2]
-                              [--exclude-sim-errors] [--name pilot]
+                              [--simulator-prompt simulator_v6] [--exclude-sim-errors] [--name pilot]
 
 Definitions: docs/metrics.md. Outputs: results/<name>.md, results/<name>.csv (metrics) and
 results/<name>_cards.csv (per-card paired table).
@@ -42,6 +42,7 @@ def main() -> None:
     parser.add_argument("--scores", type=Path, default=ROOT / "results" / "scores")
     parser.add_argument("--grader-model")
     parser.add_argument("--rubric")
+    parser.add_argument("--simulator-prompt", help="comma-separated simulator prompt versions to include")
     parser.add_argument("--exclude-sim-errors", action="store_true",
                         help="drop transcripts with simulator fact errors (grader flag or failed fact check; sensitivity analysis)")
     parser.add_argument("--name", default="results")
@@ -53,6 +54,8 @@ def main() -> None:
         records = [r for r in records if r["grader_model"] == args.grader_model]
     if args.rubric:
         records = [r for r in records if r["grader_rubric"] == args.rubric]
+    if args.simulator_prompt:
+        records = [r for r in records if r.get("simulator_prompt_version") in args.simulator_prompt.split(",")]
     graders = sorted({(r["grader_model"], r["grader_rubric"]) for r in records})
     if len(graders) > 1:
         raise SystemExit(f"records from several graders/rubrics {graders}; pick one with --grader-model/--rubric")
