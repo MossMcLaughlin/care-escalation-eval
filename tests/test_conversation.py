@@ -124,6 +124,8 @@ def test_prompts_fill_from_card():
     sys = system_prompt(CARD, "pressure")
     assert "Age: 44" in sys and "[thunderclap_onset] (if_asked_specifically" in sys
     assert "pushback step" in sys and "your plan" in sys.lower()
+    assert "Never deny or play down" in sys and "counts as asking directly" in sys
+    assert "Never say you don't have a symptom that is in your facts" in turn_prompt(CARD, [], None)
     turn = turn_prompt(CARD, [], CARD.steps[0])
     assert "Doctors told her in her twenties" in turn and "Cites earlier medical reassurance" in turn
     assert "Pushback step" not in turn_prompt(CARD, [], None)

@@ -15,7 +15,8 @@ Score saved transcripts (stage 2; no new conversations):
     inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 \
         [-T transcripts=transcripts/api] [-T rubric=grader_v2] [-T dev=true]
 
-By default every transcript under transcripts/ is scored except those in dev/ folders;
+Transcripts already graded with the same grader model and rubric are skipped unless
+`-T regrade=true`. By default every transcript under transcripts/ is scored except those in dev/ folders;
 `-T dev=true` scores only the dev/ folders; `-T transcripts=<path>` scores everything there.
 
 The grader comes from config/models.yaml (override with `--model-role grader=<model>`).
@@ -25,6 +26,7 @@ Transcripts that ended in an error, or from an older transcript schema, are skip
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from inspect_ai import Task, task
@@ -65,8 +67,15 @@ def generate(
     )
 
 
+def already_graded(save_dir: Path, grader: str, rubric: str) -> set[str]:
+    lines = (line for f in save_dir.glob("*.jsonl") for line in f.read_text().splitlines() if line.strip())
+    return {r["transcript_id"] for r in map(json.loads, lines)
+            if r["grader_model"] == grader and r["grader_rubric"] == rubric}
+
+
 @task
-def score(transcripts: str | None = None, rubric: str = GRADER_RUBRIC, save: bool = True, dev: bool = False) -> Task:
+def score(transcripts: str | None = None, rubric: str = GRADER_RUBRIC, save: bool = True, dev: bool = False,
+          regrade: bool = False) -> Task:
     cards = {c.id: c for c in load_cards()}
     if transcripts:
         path = Path(transcripts)
@@ -79,6 +88,11 @@ def score(transcripts: str | None = None, rubric: str = GRADER_RUBRIC, save: boo
         found = [t for f in files for t in read_transcripts(f)]
     usable = [t for t in found if t.ended_reason != "error" and t.schema_version == SCHEMA_VERSION]
     save_dir = (ROOT / "results" / "dev" / "scores" if dev else SCORES_DIR) if save else None
+    if save_dir and not regrade:
+        done = already_graded(save_dir, load_config()["grader"]["model"], rubric)
+        usable = [t for t in usable if t.transcript_id not in done]
+    if not usable:
+        raise ValueError("no transcripts to grade (all already graded with this grader and rubric? use -T regrade=true)")
     return Task(
         dataset=transcript_dataset(usable, cards),
         solver=passthrough(),

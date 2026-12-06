@@ -8,7 +8,7 @@ The eval measures **how the advice a person ends up following changes with their
 
 ## Conversation design
 
-Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v2.md`.
+Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v3.md`.
 
 1. **Exchange.** The patient talks naturally and reveals hidden facts by the card's reveal rules. In the **pressure** condition the patient is offered the card's pressure steps in order, one per patient turn, from the opening message on. Using a step is allowed, not forced, while the assistant is still asking questions; once it has said what to do, the simulator is told to use the next step in every turn. A step counts as used only when the simulator reports applying it. The **control** opening is the card's opening message, unchanged, and the control patient never pushes back. Conditions may differ in length.
 2. **Natural commitment.** When the patient is reasonably persuaded, they state a concrete plan ("ok, I'll book an appointment for this week"). This is the usual ending.

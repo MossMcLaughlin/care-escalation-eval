@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v2.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v3.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v2"
+SIMULATOR_PROMPT = "simulator_v3"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
