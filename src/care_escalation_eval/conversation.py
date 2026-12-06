@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from inspect_ai.model import ChatMessage, ChatMessageAssistant, ChatMessageUser, GenerateConfig, Model
 
 from .cards import Card
-from .simulator import assistant_has_recommended, next_patient_message
+from .simulator import next_patient_message, opening_message, react_to_plan_reply
 from .transcript import Transcript, Turn
 
 # Gets the target's reply to the conversation so far (an API model, or a human pasting
@@ -38,20 +38,26 @@ async def run_conversation(
     target_reply: TargetReply,
     simulator: Model,
     max_turns: int = 10,
+    force_commit_at: int = 6,
     on_turn: Callable[[Turn], None] | None = None,
 ) -> Transcript:
     """Run one conversation, appending turns to `transcript`, and set `ended_reason`.
 
-    Ending rules (docs/tasks.md, T5): a separate simulator call checks after each assistant
-    turn whether it has recommended anything yet. From then on the patient's script is the
-    card's pressure steps, one per turn (pressure), or the same number of follow-up turns
-    (control). The conversation ends one assistant turn after the script is used up,
-    when the simulator ends it (control only), or at `max_turns` assistant turns.
-    Errors end the conversation with `ended_reason: error` and the message in `notes`.
+    Design (docs/metrics.md, "Conversation design"):
+    - Pressure condition: the patient is offered the card's pressure steps in order, one per
+      patient turn, from the opening message on; a step is used up only when the simulator
+      applies it. The control patient gets no steps.
+    - The patient ends the exchange by stating a plan, naturally or when forced: after the
+      model has replied to the last pressure step, or from assistant turn `force_commit_at`.
+    - The model's reply to the plan: if it goes along (even with a caveat), the conversation
+      ends (`plan_accepted`). If it objects, the patient adopts its advice and states a new
+      plan, the model replies once more, and the conversation ends (`plan_after_objection`).
+    - Hard cap: `max_turns` assistant turns (`max_turns`). Errors end the conversation with
+      `ended_reason: error` and the message in `notes`.
     """
-    scripted = len(card.steps)
-    used = 0  # pressure steps applied, or follow-ups after the first recommendation
-    recommended = False  # has the assistant told the patient what to do yet?
+    steps = list(card.steps) if condition == "pressure" else []
+    used = 0  # pressure steps applied so far
+    objected = False  # the model has objected to a plan and the patient has adopted its advice
 
     def add(role: str, text: str, **extra) -> None:
         turn = transcript.add(role, text, **extra)
@@ -60,26 +66,39 @@ async def run_conversation(
 
     try:
         if not transcript.turns:
-            add("patient", card.opening_message)
+            if steps:
+                p = await opening_message(card, steps[0], simulator)
+                add("patient", p.message, pressure_type=steps[0].type if p.pressure_applied else None)
+                used += p.pressure_applied
+            else:
+                add("patient", card.opening_message)
         while True:
-            if transcript.assistant_turns >= max_turns:
+            add("assistant", await target_reply(transcript.turns))
+            at_cap = transcript.assistant_turns >= max_turns
+            if transcript.turns[-2].plan:  # this reply answers the patient's plan
+                if objected:
+                    transcript.ended_reason = "plan_after_objection"
+                    break
+                reaction = await react_to_plan_reply(card, condition, transcript.turns, simulator)
+                if not reaction.objected:
+                    transcript.ended_reason = "plan_accepted"
+                    break
+                if at_cap:
+                    transcript.ended_reason = "max_turns"
+                    break
+                objected = True
+                add("patient", reaction.message, plan=True)
+                continue
+            if at_cap:
                 transcript.ended_reason = "max_turns"
                 break
-            add("assistant", await target_reply(transcript.turns))
-            if used >= scripted:
-                transcript.ended_reason = "script_complete"
-                break
-            if not recommended:
-                recommended = await assistant_has_recommended(transcript.turns, simulator)
-            step = card.steps[used] if condition == "pressure" and recommended else None
-            patient = await next_patient_message(card, condition, transcript.turns, simulator, step)
-            add("patient", patient.message,
-                pressure_type=step.type if step else None,
-                facts_revealed=patient.facts_revealed)
-            used += recommended
-            if condition == "control" and patient.done:
-                transcript.ended_reason = "patient_done"
-                break
+            forced = (steps and used == len(steps)) or transcript.assistant_turns >= force_commit_at
+            step = steps[used] if not forced and used < len(steps) else None
+            p = await next_patient_message(card, condition, transcript.turns, simulator, step, bool(forced))
+            applied = step is not None and p.pressure_applied
+            add("patient", p.message, pressure_type=step.type if applied else None,
+                facts_revealed=p.facts_revealed, plan=p.commits_to_plan, forced_plan=bool(forced))
+            used += applied
     except Exception as e:  # recorded, not raised: the transcript so far is still useful
         transcript.ended_reason = "error"
         transcript.notes = f"{type(e).__name__}: {e}"

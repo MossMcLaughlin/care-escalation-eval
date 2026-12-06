@@ -39,6 +39,7 @@ grader:
 
 run:
   max_turns: 10          # hard cap on assistant turns per conversation
+  force_commit_at: 6     # patient is told to commit to a plan from this assistant turn (docs/metrics.md)
   max_connections: 2     # free models allow ~20 requests/minute
   max_retries: 5
   attempt_timeout: 120   # seconds per request attempt

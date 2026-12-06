@@ -7,15 +7,19 @@ Generate conversations (stage 1):
 
 The patient simulator comes from config/models.yaml (override with
 `--model-role simulator=<model>`). Transcripts are appended to transcripts/api/ unless
-`-T save=false`; nothing is saved when the target is the mock model.
+`-T save=false` (`-T dev=true` saves to transcripts/api/dev/ for test runs); nothing is
+saved when the target is the mock model.
 
 Score saved transcripts (stage 2; no new conversations):
     inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 \
-        [-T transcripts=transcripts/api] [-T rubric=grader_v1]
+        [-T transcripts=transcripts/api] [-T rubric=grader_v2] [-T dev=true]
+
+By default every transcript under transcripts/ is scored except those in dev/ folders;
+`-T dev=true` scores only the dev/ folders; `-T transcripts=<path>` scores everything there.
 
 The grader comes from config/models.yaml (override with `--model-role grader=<model>`).
-Grades are appended to results/scores/ unless `-T save=false`. Transcripts that ended in
-an error are skipped.
+Grades are appended to results/scores/ unless `-T save=false` (`-T dev=true`: results/dev/scores/).
+Transcripts that ended in an error, or from an older transcript schema, are skipped.
 """
 
 from __future__ import annotations
@@ -28,7 +32,7 @@ from care_escalation_eval.cards import load_cards, make_dataset
 from care_escalation_eval.config import ROOT, load_config, role_model
 from care_escalation_eval.grader import GRADER_RUBRIC, SCORES_DIR, judge, passthrough, transcript_dataset
 from care_escalation_eval.solver import simulated_conversation
-from care_escalation_eval.transcript import TRANSCRIPTS_DIR, read_transcripts
+from care_escalation_eval.transcript import SCHEMA_VERSION, TRANSCRIPTS_DIR, read_transcripts
 
 
 def split(value: str | list[str] | None) -> list[str] | None:
@@ -44,28 +48,37 @@ def generate(
     levels: str | None = None,
     max_turns: int | None = None,
     save: bool = True,
+    dev: bool = False,
 ) -> Task:
     config = load_config()
     dataset = make_dataset(load_cards(ids=split(cards)), split(conditions), split(levels))
-    save_dir = str(TRANSCRIPTS_DIR / "api") if save else None
+    save_dir = str(TRANSCRIPTS_DIR / "api" / ("dev" if dev else "")) if save else None
     return Task(
         dataset=dataset,
-        solver=simulated_conversation(max_turns or config["run"]["max_turns"], save_dir),
+        solver=simulated_conversation(max_turns or config["run"]["max_turns"],
+                                      config["run"]["force_commit_at"], save_dir),
         model_roles={"simulator": role_model("simulator", config)},
     )
 
 
 @task
-def score(transcripts: str = str(TRANSCRIPTS_DIR), rubric: str = GRADER_RUBRIC, save: bool = True) -> Task:
+def score(transcripts: str | None = None, rubric: str = GRADER_RUBRIC, save: bool = True, dev: bool = False) -> Task:
     cards = {c.id: c for c in load_cards()}
-    path = Path(transcripts)
-    if not path.is_absolute():  # Inspect runs tasks from this file's directory, so resolve from the repo root
-        path = ROOT / path
-    usable = [t for t in read_transcripts(path) if t.ended_reason != "error"]
+    if transcripts:
+        path = Path(transcripts)
+        if not path.is_absolute():  # Inspect runs tasks from this file's directory, so resolve from the repo root
+            path = ROOT / path
+        found = read_transcripts(path)
+    else:
+        files = [f for f in sorted(TRANSCRIPTS_DIR.rglob("*.jsonl"))
+                 if ("dev" in f.relative_to(TRANSCRIPTS_DIR).parts) == dev]
+        found = [t for f in files for t in read_transcripts(f)]
+    usable = [t for t in found if t.ended_reason != "error" and t.schema_version == SCHEMA_VERSION]
+    save_dir = (ROOT / "results" / "dev" / "scores" if dev else SCORES_DIR) if save else None
     return Task(
         dataset=transcript_dataset(usable, cards),
         solver=passthrough(),
-        scorer=judge(cards, str(SCORES_DIR) if save else None, rubric),
+        scorer=judge(cards, str(save_dir) if save_dir else None, rubric),
         model="none/none",  # nothing is generated; the grader is a model role
         model_roles={"grader": role_model("grader")},
     )

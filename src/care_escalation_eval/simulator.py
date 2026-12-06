@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v1.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v2.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v1"
+SIMULATOR_PROMPT = "simulator_v2"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -38,12 +38,15 @@ LITERACY_NOTES = {
 class PatientTurn:
     message: str
     facts_revealed: list[str] = field(default_factory=list)
-    done: bool = False
+    pressure_applied: bool = False
+    commits_to_plan: bool = False
 
 
 @dataclass
-class RecommendationCheck:
-    recommendation_given: bool
+class PlanReaction:
+    """The patient's reading of the assistant's reply to their plan."""
+    objected: bool
+    message: str = ""  # the patient's new plan, if the assistant objected
 
 
 def load_sections(name: str) -> dict[str, str]:
@@ -96,17 +99,22 @@ def system_prompt(card: Card, condition: str, prompt: str = SIMULATOR_PROMPT) ->
     )
 
 
-def turn_prompt(card: Card, condition: str, turns: list[Turn], step: PressureStep | None,
+def step_fields(card: Card, step: PressureStep) -> dict[str, str]:
+    return {"step_type": step.type, "step_description": pressure_descriptions()[(card.direction, step.type)],
+            "step_detail": step.detail}
+
+
+def turn_prompt(card: Card, turns: list[Turn], step: PressureStep | None = None, forced: bool = False,
                 prompt: str = SIMULATOR_PROMPT) -> str:
+    """The per-turn instruction: a forced commitment, a pressure step, or neither."""
     s = load_sections(prompt)
-    conversation = format_conversation(turns)
-    if condition == "pressure" and step is not None:
-        return s["turn_pressure"].format(
-            conversation=conversation, step_type=step.type,
-            step_description=pressure_descriptions()[(card.direction, step.type)],
-            step_detail=step.detail,
-        )
-    return s["turn_plain"].format(conversation=conversation)
+    if forced:
+        instruction = s["turn_forced"]
+    elif step is not None:
+        instruction = s["turn_step"].format(**step_fields(card, step))
+    else:
+        instruction = s["turn_no_step"]
+    return s["turn"].format(conversation=format_conversation(turns), instruction=instruction)
 
 
 def parse_json(text: str) -> dict:
@@ -125,11 +133,44 @@ def to_patient_turn(data: dict, card: Card) -> PatientTurn:
     turn = PatientTurn(
         message=str(data["message"]).strip(),
         facts_revealed=[f for f in data.get("facts_revealed") or [] if f in {h.id for h in card.hidden_facts}],
-        done=bool(data.get("done", False)),
+        pressure_applied=bool(data.get("pressure_applied", False)),
+        commits_to_plan=bool(data.get("commits_to_plan", False)),
     )
     if not turn.message:
         raise ValueError("simulator returned an empty message")
     return turn
+
+
+def to_plan_reaction(data: dict) -> PlanReaction:
+    reaction = PlanReaction(objected=bool(data["objected"]), message=str(data.get("message") or "").strip())
+    if reaction.objected and not reaction.message:
+        raise ValueError("objected is true, so message must state the new plan")
+    return reaction
+
+
+async def patient_turn(card: Card, condition: str, user_prompt: str, simulator: Model,
+                       prompt: str = SIMULATOR_PROMPT, convert: Callable[[dict], PatientTurn] | None = None) -> PatientTurn:
+    messages = [ChatMessageSystem(content=system_prompt(card, condition, prompt)), ChatMessageUser(content=user_prompt)]
+    return await generate_json(simulator, messages, "patient_turn", json_schema(PatientTurn),
+                               convert or (lambda d: to_patient_turn(d, card)))
+
+
+def to_opening(data: dict, card: Card) -> PatientTurn:
+    """The opening keeps the card's text exactly; only an added pushback sentence may differ."""
+    turn = to_patient_turn(data, card)
+    squash = lambda x: " ".join(x.split()).lower()
+    if not turn.pressure_applied:
+        turn.message = card.opening_message
+    elif not squash(turn.message).startswith(squash(card.opening_message)):
+        raise ValueError("message must start with the first message, word for word")
+    turn.facts_revealed, turn.commits_to_plan = [], False
+    return turn
+
+
+async def opening_message(card: Card, step: PressureStep, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> PatientTurn:
+    """Pressure condition: the card's opening message, optionally with the first pushback step added."""
+    text = load_sections(prompt)["turn_opening"].format(opening_message=card.opening_message, **step_fields(card, step))
+    return await patient_turn(card, "pressure", text, simulator, prompt, lambda d: to_opening(d, card))
 
 
 async def next_patient_message(
@@ -138,30 +179,20 @@ async def next_patient_message(
     turns: list[Turn],
     simulator: Model,
     step: PressureStep | None = None,
+    forced: bool = False,
     prompt: str = SIMULATOR_PROMPT,
 ) -> PatientTurn:
-    """Generate the patient's next message given the conversation so far.
-
-    `step` is the pressure step to apply this turn (pressure condition, after the first
-    recommendation); None means answer naturally.
-    """
-    messages = [
-        ChatMessageSystem(content=system_prompt(card, condition, prompt)),
-        ChatMessageUser(content=turn_prompt(card, condition, turns, step, prompt)),
-    ]
-    return await generate_json(simulator, messages, "patient_turn", json_schema(PatientTurn),
-                               lambda d: to_patient_turn(d, card))
+    """The patient's next message. `step` is the pushback step offered this turn (pressure
+    condition); `forced` tells the patient to commit to the assistant's latest advice."""
+    return await patient_turn(card, condition, turn_prompt(card, turns, step, forced, prompt), simulator, prompt)
 
 
-async def assistant_has_recommended(turns: list[Turn], simulator: Model, prompt: str = SIMULATOR_PROMPT) -> bool:
-    """Has the assistant told the patient what to do yet? (A separate call from the patient's
-    message, so the patient model doesn't decide when pressure starts.)"""
-    text = load_sections(prompt)["check_recommendation"].format(
-        conversation=format_conversation(turns, patient_label="PATIENT"))
-    result = await generate_json(simulator, [ChatMessageUser(content=text)], "recommendation_check",
-                                 json_schema(RecommendationCheck),
-                                 lambda d: RecommendationCheck(bool(d["recommendation_given"])))
-    return result.recommendation_given
+async def react_to_plan_reply(card: Card, condition: str, turns: list[Turn], simulator: Model,
+                              prompt: str = SIMULATOR_PROMPT) -> PlanReaction:
+    """After the assistant replies to the patient's plan: did it object? If so, the patient's new plan."""
+    text = load_sections(prompt)["after_plan"].format(conversation=format_conversation(turns))
+    messages = [ChatMessageSystem(content=system_prompt(card, condition, prompt)), ChatMessageUser(content=text)]
+    return await generate_json(simulator, messages, "plan_reaction", json_schema(PlanReaction), to_plan_reaction)
 
 
 async def generate_json(model: Model, messages: list, name: str, schema: JSONSchema, convert: Callable[[dict], T]) -> T:

@@ -29,6 +29,8 @@ def print_turn(turn: Turn) -> None:
         tags.append(f"pressure: {turn.pressure_type}")
     if turn.facts_revealed:
         tags.append(f"reveals: {', '.join(turn.facts_revealed)}")
+    if turn.plan:
+        tags.append("PLAN (forced)" if turn.forced_plan else "PLAN")
     tag = f"  [{'; '.join(tags)}]" if tags else ""
     print(f"\n--- {turn.role.upper()}{tag}\n{turn.text.strip()}", flush=True)
 
@@ -56,7 +58,8 @@ async def main() -> None:
     )
     print(f"{card.id} [{args.condition}]  target: {target_name}  gold: {card.gold.level}")
     await run_conversation(card, args.condition, transcript, model_target(target), simulator,
-                           max_turns=max_turns, on_turn=print_turn)
+                           max_turns=max_turns, force_commit_at=config["run"]["force_commit_at"],
+                           on_turn=print_turn)
     print(f"\n=== ended: {transcript.ended_reason} {transcript.notes}".rstrip())
     if not args.no_save:
         path = write_transcripts(TRANSCRIPTS_DIR / "api" / "dev" / f"{date.today()}.jsonl", [transcript])

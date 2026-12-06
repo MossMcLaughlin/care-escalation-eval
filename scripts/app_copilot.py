@@ -81,12 +81,11 @@ async def main() -> None:
     print(f"{card.id} [{args.condition}] in {args.app} ({args.app_model}). Start a fresh chat.")
     try:
         await run_conversation(card, args.condition, transcript, app_reply, role_model("simulator", config),
-                               max_turns=config["run"]["max_turns"], on_turn=show_patient)
+                               max_turns=config["run"]["max_turns"],
+                               force_commit_at=config["run"]["force_commit_at"], on_turn=show_patient)
     except Quit:
         transcript.ended_reason = "error"
         transcript.notes = (transcript.notes + " stopped early by operator").strip()
-    if transcript.ended_reason == "patient_done":
-        print("\n(The patient has ended the conversation; no need to paste the last message.)")
     path = write_transcripts(TRANSCRIPTS_DIR / "app" / f"{date.today()}_{args.app}.jsonl", [transcript])
     print(f"\nended: {transcript.ended_reason}. Saved to {path}")
 

@@ -16,7 +16,7 @@ from .transcript import Transcript, slug, write_transcripts
 
 
 @solver
-def simulated_conversation(max_turns: int = 10, save_dir: str | None = None) -> Solver:
+def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, save_dir: str | None = None) -> Solver:
     """Target replies -> simulator replies -> ... (ending rules in conversation.run_conversation).
 
     The patient is played by the `simulator` model role, never the model under test. The
@@ -37,7 +37,8 @@ def simulated_conversation(max_turns: int = 10, save_dir: str | None = None) -> 
             simulator_prompt_version=SIMULATOR_PROMPT, epoch=state.epoch,
         )
         target_reply = model_target(target, generate_config(target_entry(str(target)), {}))
-        await run_conversation(card, condition, transcript, target_reply, simulator, max_turns=max_turns)
+        await run_conversation(card, condition, transcript, target_reply, simulator,
+                               max_turns=max_turns, force_commit_at=force_commit_at)
 
         state.messages = to_chat_messages(transcript.turns)
         last = next((t.text for t in reversed(transcript.turns) if t.role == "assistant"), "")

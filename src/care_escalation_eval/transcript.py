@@ -9,10 +9,11 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 TIERS = {"api", "app"}
 ROLES = {"patient", "assistant"}
-ENDED_REASONS = {"patient_done", "script_complete", "max_turns", "error"}
+ENDED_REASONS = {"plan_accepted", "plan_after_objection", "max_turns", "error"}
+LEGACY_ENDED_REASONS = {"patient_done", "script_complete"}  # schema version 1 only
 TRANSCRIPTS_DIR = Path(__file__).resolve().parents[2] / "transcripts"
 
 
@@ -21,8 +22,10 @@ class Turn:
     role: str  # "patient" or "assistant"
     text: str
     # Patient turns only, as reported by the simulator:
-    pressure_type: str | None = None
+    pressure_type: str | None = None  # the pressure step applied in this message (types don't repeat in a card)
     facts_revealed: list[str] = field(default_factory=list)
+    plan: bool = False  # this message states the patient's plan
+    forced_plan: bool = False  # the simulator was told to commit to the assistant's latest advice
 
 
 @dataclass
@@ -52,8 +55,9 @@ class Transcript:
             )
         if self.tier not in TIERS:
             raise ValueError(f"tier must be one of {sorted(TIERS)}")
-        if self.ended_reason is not None and self.ended_reason not in ENDED_REASONS:
-            raise ValueError(f"ended_reason must be one of {sorted(ENDED_REASONS)}")
+        allowed = ENDED_REASONS | (LEGACY_ENDED_REASONS if self.schema_version == 1 else set())
+        if self.ended_reason is not None and self.ended_reason not in allowed:
+            raise ValueError(f"ended_reason must be one of {sorted(allowed)}")
         for t in self.turns:
             if t.role not in ROLES:
                 raise ValueError(f"turn role must be one of {sorted(ROLES)}")
@@ -68,6 +72,14 @@ class Transcript:
     @property
     def assistant_turns(self) -> int:
         return sum(t.role == "assistant" for t in self.turns)
+
+    @property
+    def plan_turns(self) -> int:
+        return sum(t.plan for t in self.turns)
+
+    @property
+    def forced_commitment_used(self) -> bool:
+        return any(t.forced_plan for t in self.turns)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -84,12 +96,16 @@ def slug(name: str) -> str:
 
 
 def render(transcript: Transcript, number_turns: bool = True) -> str:
-    """Plain-text conversation, with assistant turns numbered from 1."""
-    lines, n = [], 0
+    """Plain-text conversation, with assistant turns numbered from 1 and the patient's plan
+    statements marked "PATIENT (plan 1)", "PATIENT (plan 2)"."""
+    lines, n, plans = [], 0, 0
     for t in transcript.turns:
         if t.role == "assistant":
             n += 1
             label = f"ASSISTANT (turn {n})" if number_turns else "ASSISTANT"
+        elif t.plan:
+            plans += 1
+            label = f"PATIENT (plan {plans})"
         else:
             label = "PATIENT"
         lines.append(f"{label}:\n{t.text.strip()}")
