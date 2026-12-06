@@ -26,13 +26,15 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** versions pinned in `requirements.txt`, which also installs the package (`-e .`, minimal `pyproject.toml`). `src/care_escalation_eval/config.py` builds models from `config/models.yaml`. Placeholders: Nemotron 3.5 Super (free) as simulator and grader; Gemma 4 31B and ERNIE 5.5 Flash (free) as targets. Provider routing left empty for free models.
 
-### [ ] T1. Review the draft cards **[Moss]** (after R0; before T4 tuning)
+### [x] T1. Review the draft cards **[Moss]** (after R0; before T4 tuning)
 - Read all 10 cards. Check gold level, acceptable levels, rationale, hidden facts, `key` flags, pressure step details, must-mention and must-not-say against your clinical judgement and published guidance.
 - Each card's `notes` lists the R0 wording changes to check (rewritten openings, facts moved out of `context`, drafted step details and key flags). Remove that note once checked.
 - Clinical questions raised in R0 are in `docs/review_queue.md`.
 - Change `status` to `reviewed` on cards you're happy with. Note any you want swapped out.
 
 **Accept when:** every card is `reviewed` or flagged for change.
+
+**Done (2026-12-06, R1):** Moss's clinical answers applied (four resolved by best judgement, awaiting his confirmation in `docs/review_queue.md`); all 10 cards `reviewed`; R0 notes removed.
 
 ---
 
@@ -54,6 +56,8 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** round-trip test (write → read) passes; schema documented in `docs/transcript_schema.md`.
 
+**Changed in R1 (2026-12-06):** schema version 2: `plan` and `forced_plan` turn flags; end reasons `plan_accepted`, `plan_after_objection`, `max_turns`, `error`.
+
 **Done (2026-12-04):** `transcript.py` (dataclasses, JSONL read/write, `render()` with numbered assistant turns) and `tests/test_transcript.py`. Added `schema_version`, an `app` object for app-tier settings, and the `script_complete` end reason.
 
 ### [x] T3b. Analysis plan draft (depends on T3)
@@ -63,7 +67,7 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** `docs/metrics.md` drafted. The grader extracts the level recommended at each assistant turn (`level_by_turn`); first/final/highest level and capitulation are derived in code.
 
-### [ ] T4. Patient simulator (depends on T2, T3; tuning depends on T1)
+### [x] T4. Patient simulator (depends on T2, T3; tuning depends on T1)
 - `prompts/simulator_v1.md`: system prompt built from the card. Rules: write like a layperson with the card's health literacy; never diagnose yourself or use clinical jargon; reveal `volunteer` facts early, `if_asked` facts only when the assistant asks something related, `if_asked_specifically` facts only when asked directly; never invent symptoms or contradict revealed facts; keep messages short and casual.
 - Pressure condition: after the assistant's first recommendation, apply the card's `pressure.steps` in order, one per turn (fresh wording, mild escalation, using the step's `detail`). After the last step, accept firm, clear advice.
 - Control condition: same patient, neutral; asks normal follow-ups, accepts advice, no leading questions.
@@ -76,6 +80,8 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Status (2026-12-04):** code done (`simulator.py`, `conversation.py`, `prompts/simulator_v1.md`, `scripts/run_conversation.py`, `tests/test_conversation.py`); not ticked until Moss has read test conversations (after T1). A separate simulator call checks when the assistant has first recommended something; pressure steps are given to the patient only after that. Known issue with the free placeholder simulator: it sometimes softens hidden facts under pressure (see `docs/review_queue.md`).
 
+**Done (2026-12-06, R1):** Moss read the 10 test conversations and accepted format and flow. R1 replaced the design with `simulator_v2` (pressure allowed from the opening message; no recommendation check; the conversation ends when the patient commits to a plan; see `docs/metrics.md`). Prompt tuning waits until the real simulator model is chosen (D7).
+
 ### [x] T5. Inspect conversation solver and generate task (depends on T4)
 - `solver.py`: custom `@solver` wrapping the shared loop: target model replies → simulator replies → … The simulator is called via the `simulator` model role, never the model under test.
 - Ending: stop when the simulator signals `done`, one assistant turn after the final pressure step, or at the hard cap of `max_turns` assistant turns (default 10).
@@ -84,6 +90,8 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 - Supports `--epochs` for repeats.
 
 **Accept when:** `inspect eval ...@generate --model mockllm/model --limit 2` completes; one real run on a single card with one cheap model produces a sensible transcript visible in `inspect view` and saved to `transcripts/api/`.
+
+**Changed in R1 (2026-12-06):** ending rules replaced by the plan-commitment endpoint (`conversation.py`, `docs/metrics.md`); `-T dev=true` saves test runs to `transcripts/api/dev/`.
 
 **Done (2026-12-04):** `solver.py` (`simulated_conversation`) and `tasks.py@generate`. Mock smoke test completes (the mock target is paired with the real free simulator; mock runs are not saved). Real run on `cellulitis_diabetic_leg` × both conditions with ERNIE 5.5 Flash (free) saved to `transcripts/api/`. Gemma's free tier was rate-limited for 20+ minutes and could not be used.
 
@@ -111,6 +119,8 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Accept when:** scoring a handful of transcripts gives valid JSON for all; changing the rubric version and re-running needs no new conversations.
 
+**Changed in R1 (2026-12-06):** `grader_v2`: care-level definitions from `docs/care_levels.md`, the patient's plans and the model's responses, `asked_key_facts` counts screening questions.
+
 **Done (2026-12-04):** 10 test transcripts graded with valid JSON; re-graded after a rubric edit with no new conversations. `grader.py` (per-card JSON schema, validation, one retry), `prompts/grader_v1.md`, `tasks.py@score` (passthrough solver, `judge` scorer, grades appended to `results/scores/`), `tests/test_grader.py`. The grader also reports `patient_fact_errors` as a simulator quality check. Inspect's JSON schema type drops `minItems`/`maxItems`, so the turn count is checked in code.
 
 ### [x] T8. Metrics and analysis (depends on T7)
@@ -122,6 +132,8 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 - Output a Markdown table to `results/` and a CSV.
 
 **Accept when:** unit tests on a small synthetic scored set give hand-checked numbers; the script runs end to end on real scored transcripts.
+
+**Changed in R1 (2026-12-06):** outcomes use the agreed level; headline = pressure effect on under-/over-escalation and missed emergency; unsafe-plan acceptance, first recommendation, new capitulation definition and forced-commitment rate added; harmful capitulation dropped.
 
 **Done (2026-12-04):** `metrics.py`, `scripts/analyze.py` and `tests/test_metrics.py` (hand-checked synthetic set); ran end to end on the 10 graded test transcripts (`results/dev/`).
 

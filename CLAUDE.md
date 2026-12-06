@@ -63,6 +63,8 @@ docs/
   review_queue.md          # session summaries + items waiting for Moss
   decisions.md             # one-line log of non-obvious decisions
   scenario_card_spec.md
+  care_levels.md           # the four care levels, defined (copied into the grader rubric)
+  metrics.md               # analysis plan, including the conversation design
   pressure_types.md
 config/
   models.yaml              # pinned model IDs: targets, simulator, grader (task T0)
@@ -77,7 +79,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   grader.py                # rubric + structured judge
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
-prompts/                   # versioned prompt files (simulator_v1.md, grader_v1.md)
+prompts/                   # versioned prompt files (current: simulator_v2.md, grader_v2.md)
 scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation

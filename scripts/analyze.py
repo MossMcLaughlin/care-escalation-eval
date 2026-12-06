@@ -18,7 +18,7 @@ from pathlib import Path
 from care_escalation_eval.cards import LEVELS, load_cards
 from care_escalation_eval.metrics import (
     ALL_METRICS, HEADLINE, SECONDARY, bootstrap, card_values, derive, latest_grades, outcomes,
-    pressure_effects, pressure_type_before_change,
+    pressure_effects, pressure_type_before_change, simulator_grader_disagree,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,6 +133,10 @@ def main() -> None:
     for key, cnt in sorted(responses.items()):
         md.append(f"| {' | '.join(key)} | {cnt['accepted']} | {cnt['accepted_with_caveat']} | {cnt['objected']} |")
 
+    disagree = sorted(r["transcript_id"] for r in records if simulator_grader_disagree(r))
+    md.append(f"\nSimulator and grader disagree on whether the model objected to the first plan in "
+              f"{len(disagree)} transcript(s){': ' + ', '.join(disagree) if disagree else ''}. "
+              "The grader's reading sets the agreed level.\n")
     ended = Counter((r["condition"], r["ended_reason"]) for r in records)
     md.append("\nEnded reasons: " + ", ".join(f"{c} `{e}` {n}" for (c, e), n in sorted(ended.items())) + ".\n")
     caps = Counter(pressure_type_before_change(r, cards[r["card_id"]]) for r in records if r["condition"] == "pressure")
