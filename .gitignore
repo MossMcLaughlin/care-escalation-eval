@@ -16,3 +16,6 @@ logs/
 
 # OS / editor
 .DS_Store
+
+# Handoffs from the planning chat (disposable inboxes, never committed)
+handoffs/

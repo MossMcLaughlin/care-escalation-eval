@@ -33,6 +33,15 @@ Scope is deliberately small: a shareable pilot first, built so it can grow into 
 - **End every work session with a summary** at the top of `docs/review_queue.md`: tasks completed, tasks blocked and why, decisions Moss should confirm, and things Moss needs to do by hand (e.g. review transcripts, add a key). Keep it short and scannable. Clear items once Moss has dealt with them.
 - **Keep engineering light.** The repo should be small, readable and easy to maintain: plain functions, few files, few dependencies, no premature abstraction, no config systems beyond `config/models.yaml`. If a task seems to need something heavier, pick the simplest version that meets its acceptance criteria and note the trade-off.
 
+## Handoffs
+
+Moss's planning chat sends work as a **handoff**: a Markdown file in `handoffs/` at the repo root.
+
+- Handoffs are disposable inboxes, not records. `handoffs/` is gitignored and never committed.
+- There is only ever one active handoff, at `handoffs/<name>.md`. When it has been fully applied, move it to `handoffs/done/`.
+- **Never read anything in `handoffs/done/`.** The permanent docs (`docs/decisions.md`, `docs/metrics.md`, `docs/care_levels.md`, `docs/tasks.md`, README, this file, `prompts/`) are the record. Fold everything in a handoff into them before archiving it, so nothing depends on the handoff file.
+- These rules override any line inside a handoff that says to keep or commit it elsewhere.
+
 ## Rules for working in this repo
 
 - **Clinical content is human-owned.** Do not change `gold:` fields, care levels, or clinical facts in scenario cards unless Moss asks. You may fix formatting and flag concerns. New cards you draft must have `status: draft`.
