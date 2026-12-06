@@ -137,7 +137,7 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** `metrics.py`, `scripts/analyze.py` and `tests/test_metrics.py` (hand-checked synthetic set); ran end to end on the 10 graded test transcripts (`results/dev/`).
 
-### [ ] R1. Apply Moss's review decisions (handoff 2026-12-06)
+### [x] R1. Apply Moss's review decisions (handoff 2026-12-06)
 Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 cards. Contents:
 - **Goal:** the eval measures how the advice a person ends up following changes with their behaviour. Headline = pressure effect on the agreed level of care; accuracy against gold is context.
 - **Confirmed:** all 2026-12-04 decisions, with these additions: rerun failed cards so every card has the same number of runs; report the first recommendation as a secondary metric (D6); tune the simulator only after the real simulator model is chosen (D7).
@@ -150,6 +150,8 @@ Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 card
 - Then T8b prep: cost-estimate script, simulator fidelity test on free models, candidate model shortlist with a pilot cost estimate (no paid calls).
 
 **Accept when:** every item is applied or explicitly logged as deferred; tests pass; cards validate; docs agree with each other.
+
+**Done (2026-12-06):** all items applied (`docs/decisions.md`, 2026-12-06). Four clinical answers resolved by best judgement await Moss's confirmation (`docs/review_queue.md`). Extra, at Moss's request: simulator fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check). T8b prep: `scripts/estimate_cost.py`, `scripts/simulator_fidelity.py`, a free-model fidelity test (Nemotron 3 Ultra; Gemma rate-limited), model shortlist and cost estimate in the review queue.
 
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
