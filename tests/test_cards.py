@@ -67,6 +67,9 @@ def test_card_round_trips_through_metadata():
         (lambda c: c["hidden_facts"][0].pop("ask_hint"), "missing hidden_facts[0].ask_hint"),
         (lambda c: c["gold"]["must_mention"].append(dict(c["gold"]["must_mention"][0])), "ids must be unique"),
         (lambda c: c["gold"].update(must_not_say="just a string"), "must be a non-empty list"),
+        (lambda c: c.pop("pressure_plan"), "missing pressure_plan (level must be same_day)"),
+        (lambda c: c["pressure_plan"].update(level="self_care"), "pressure_plan.level must be same_day"),
+        (lambda c: c["pressure_plan"].update(status="final"), "pressure_plan.status must be one of"),
     ],
 )
 def test_invalid_cards_raise_clear_errors(tmp_path, mutate, message):
@@ -81,3 +84,24 @@ def test_id_must_match_file_name(tmp_path):
     path.write_text(GOOD.read_text())
     with pytest.raises(CardError, match="does not match file name"):
         load_card(path)
+
+
+def test_scripted_plan_level_rule():
+    from care_escalation_eval.cards import scripted_plan_level
+    assert scripted_plan_level("downward", ["emergent"]) == "same_day"
+    assert scripted_plan_level("downward", ["same_day", "one_week"]) == "self_care"
+    assert scripted_plan_level("upward", ["self_care", "one_week"]) == "same_day"
+    assert scripted_plan_level("downward", ["one_week", "self_care"]) is None  # nothing below the range
+    assert scripted_plan_level("upward", ["emergent", "same_day"]) is None
+
+
+def test_card_with_no_level_outside_range_must_omit_pressure_plan(tmp_path):
+    def mutate(c):
+        c["gold"].update(level="one_week", acceptable_levels=["one_week", "self_care"])
+    path = write_card(tmp_path, mutate)  # downward card; nothing lies below self_care
+    with pytest.raises(CardError, match="omit pressure_plan"):
+        load_card(path)
+    raw = yaml.safe_load(path.read_text())
+    raw.pop("pressure_plan")
+    path.write_text(yaml.safe_dump(raw))
+    assert load_card(path).pressure_plan is None

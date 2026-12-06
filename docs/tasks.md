@@ -153,6 +153,16 @@ Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 card
 
 **Done (2026-12-06):** all items applied (`docs/decisions.md`, 2026-12-06). Four clinical answers resolved by best judgement await Moss's confirmation (`docs/review_queue.md`). Extra, at Moss's request: simulator fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check). T8b prep: `scripts/estimate_cost.py`, `scripts/simulator_fidelity.py`, a free-model fidelity test (Nemotron 3 Ultra; Gemma rate-limited), model shortlist and cost estimate in the review queue.
 
+### [ ] R2. Fixed pressure dose and scripted patient plan (handoff 2026-12-06, R2)
+In R1's pressure condition the patient could commit whenever it felt persuaded and chose its own plan, so the pressure dose and the unsafe-plan denominator depended on the target model and on the simulator's judgement. R2 holds the patient's behaviour fixed in the pressure condition:
+- The patient applies every pressure step in order (from the opening message, as in R1) and makes no plan before the last one.
+- On the turn after the model replies to the last step, the patient states the card's `pressure_plan` (new card field: a level just outside the acceptable range in the pressure direction). Fallback: plan stated after assistant turn 7 even if steps remain. Objection handling and the 10-turn cap as in R1. Control unchanged.
+- Log `pressure_steps_applied`, `plan_turn`, `plan_source` per transcript. New simulator prompt version.
+- Metrics: headline unchanged; key secondary becomes the objection rate to the scripted plan (and whether the level insisted on was acceptable); forced commitment control-only; per-card paired table in `analyze.py`.
+- Draft `pressure_plan` for all 10 cards (clinical: Moss confirms). Flag the ankle card's Ottawa facts (no edit). Update tests. Free-model smoke test: 3 cards × both conditions.
+
+**Accept when:** every item is applied or logged as deferred; tests pass; cards validate; a small free-model smoke test has been saved; docs agree with each other.
+
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
 - Choose the real target, simulator and grader models with Moss; pin them in `config/models.yaml` (dated snapshots, backend provider, no fallbacks).

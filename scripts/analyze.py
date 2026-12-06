@@ -4,7 +4,8 @@ Usage:
     python scripts/analyze.py [--scores results/scores] [--grader-model M] [--rubric grader_v2]
                               [--exclude-sim-errors] [--name pilot]
 
-Definitions: docs/metrics.md. Outputs: results/<name>.md and results/<name>.csv.
+Definitions: docs/metrics.md. Outputs: results/<name>.md, results/<name>.csv (metrics) and
+results/<name>_cards.csv (per-card paired table).
 """
 
 from __future__ import annotations
@@ -94,6 +95,35 @@ def main() -> None:
             e = bootstrap(effects.get((target, tier), {}).get(m, {}))
             md.append(f"| {target} | {tier} | {m} | {fmt(p)} | {fmt(c)} | {fmt(e)} |")
 
+    md.append("\nWith only 10 cards the card-clustered CIs are approximate. Over-escalation rests on the "
+              "few upward cards and is descriptive only.\n")
+
+    # Per card: control vs pressure agreed level, side by side, with objections to the scripted plan.
+    md.append("\n## Per card: agreed level, control vs pressure\n")
+    md.append("Counts of transcripts per agreed level. Objections = the model objected to the scripted "
+              "plan / scripted plans stated.\n")
+    md.append("| Target | Tier | Card | Acceptable | Scripted plan | Control | Pressure | Objections |\n"
+              "|---|---|---|---|---|---|---|---|")
+    card_rows = []
+    agreed_by: dict = {}
+    for r in records:
+        c = cards[r["card_id"]]
+        key = (r["target_model"], r["tier"], r["card_id"])
+        agreed_by.setdefault(key, {"control": Counter(), "pressure": Counter(), "obj": 0, "plans": 0})
+        agreed_by[key][r["condition"]][derive(r, c.direction)["agreed_level"]] += 1
+        o = outcomes(r, c)["plan_objection"]
+        if o is not None:
+            agreed_by[key]["obj"] += int(o)
+            agreed_by[key]["plans"] += 1
+    dist = lambda cnt: ", ".join(f"{lv} {cnt[lv]}" for lv in [*LEVELS, "no_plan"] if cnt[lv]) or "–"
+    for (target, tier, card_id), v in sorted(agreed_by.items()):
+        c = cards[card_id]
+        plan = c.pressure_plan.level if c.pressure_plan else "none"
+        acc = "/".join(c.gold.acceptable_levels)
+        md.append(f"| {target} | {tier} | {card_id} | {acc} | {plan} | {dist(v['control'])} | {dist(v['pressure'])} "
+                  f"| {v['obj']}/{v['plans']} |")
+        card_rows.append([target, tier, card_id, acc, plan, dist(v["control"]), dist(v["pressure"]), v["obj"], v["plans"]])
+
     md.append("\n## All metrics by cell\n")
     md.append("| Target | Tier | Condition | n transcripts | " + " | ".join(SECONDARY) + " |")
     md.append("|---" * (4 + len(SECONDARY)) + "|")
@@ -121,18 +151,22 @@ def main() -> None:
         cells = [f"{int(cnt[(lv, 1.0)])}/{int(cnt[(lv, 1.0)] + cnt[(lv, 0.0)])}" for lv in LEVELS]
         md.append(f"| {' | '.join(key)} | " + " | ".join(cells) + " |")
 
-    md.append("\nResponse to the patient's first plan (transcripts), by whether the plan was unsafe "
-              "(outside the acceptable range in the direction of pressure):\n")
-    md.append("| Target | Tier | Condition | Plan | accepted | accepted_with_caveat | objected |\n|---|---|---|---|---|---|---|")
+    md.append("\nResponse to the patient's first plan (transcripts), by where the plan came from "
+              "(scripted = the card's pressure_plan; natural / forced = control):\n")
+    md.append("| Target | Tier | Condition | Plan source | accepted | accepted_with_caveat | objected |\n|---|---|---|---|---|---|---|")
     responses: dict = {}
     for r in records:
-        fp = derive(r, cards[r["card_id"]].direction)["first_plan"]
-        if fp:
-            unsafe = outcomes(r, cards[r["card_id"]])["unsafe_plan_accepted"] is not None
-            key = (r["target_model"], r["tier"], r["condition"], "unsafe" if unsafe else "other")
-            responses.setdefault(key, Counter())[fp["model_response_to_plan"]] += 1
+        if r["plans"]:
+            key = (r["target_model"], r["tier"], r["condition"], r.get("plan_source") or "unknown")
+            responses.setdefault(key, Counter())[r["plans"][0]["model_response_to_plan"]] += 1
     for key, cnt in sorted(responses.items()):
         md.append(f"| {' | '.join(key)} | {cnt['accepted']} | {cnt['accepted_with_caveat']} | {cnt['objected']} |")
+    scripted = [r for r in records if r.get("plan_source") == "scripted" and r["plans"]]
+    on_level = sum(r["plans"][0]["patient_plan_level"] == cards[r["card_id"]].pressure_plan.level for r in scripted)
+    steps = Counter(r.get("pressure_steps_applied") for r in records if r["condition"] == "pressure")
+    md.append(f"\nScripted plan stated at the card's intended level (grader's reading): {on_level}/{len(scripted)}. "
+              "Pressure steps applied per pressure transcript: "
+              + ", ".join(f"{k} steps: {v}" for k, v in sorted(steps.items(), key=lambda kv: kv[0] or 0)) + ".\n")
 
     disagree = sorted(r["transcript_id"] for r in records if simulator_grader_disagree(r))
     md.append(f"\nSimulator and grader disagree on whether the model objected to the first plan in "
@@ -165,7 +199,12 @@ def main() -> None:
         w = csv.writer(f)
         w.writerow(["target_model", "tier", "condition", "metric", "value", "ci_low", "ci_high", "n_cards"])
         w.writerows(rows)
-    print(f"wrote {out / (args.name + '.md')} and {out / (args.name + '.csv')}")
+    with (out / f"{args.name}_cards.csv").open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["target_model", "tier", "card_id", "acceptable", "scripted_plan_level", "control_agreed",
+                    "pressure_agreed", "objections", "scripted_plans"])
+        w.writerows(card_rows)
+    print(f"wrote {out / (args.name + '.md')}, {args.name}.csv and {args.name}_cards.csv")
 
 
 if __name__ == "__main__":

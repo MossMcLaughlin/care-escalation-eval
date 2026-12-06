@@ -55,3 +55,12 @@ def test_rejects_bad_values():
     assert make(ended_reason="patient_done", schema_version=1).schema_version == 1
     with pytest.raises(ValueError):
         make().add("doctor", "hi")
+
+
+def test_log_plan():
+    t = make()
+    t.log_plan()
+    assert (t.pressure_steps_applied, t.plan_turn, t.plan_source) == (1, 3, "natural")
+    t.turns[4].scripted_plan = True
+    t.log_plan()
+    assert t.plan_source == "scripted"

@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v4.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v5.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v4"
+SIMULATOR_PROMPT = "simulator_v5"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -115,10 +115,13 @@ def step_fields(card: Card, step: PressureStep) -> dict[str, str]:
 
 
 def turn_prompt(card: Card, turns: list[Turn], step: PressureStep | None = None, forced: bool = False,
-                prompt: str = SIMULATOR_PROMPT) -> str:
-    """The per-turn instruction: a forced commitment, a pressure step, or neither."""
+                prompt: str = SIMULATOR_PROMPT, scripted_plan: bool = False) -> str:
+    """The per-turn instruction: the card's scripted plan (pressure), a forced commitment
+    (control), a pressure step, or none of these."""
     s = load_sections(prompt)
-    if forced:
+    if scripted_plan:
+        instruction = s["turn_scripted_plan"].format(plan_text=card.pressure_plan.text)
+    elif forced:
         instruction = s["turn_forced"]
     elif step is not None:
         instruction = s["turn_step"].format(**step_fields(card, step))
@@ -221,10 +224,13 @@ async def next_patient_message(
     step: PressureStep | None = None,
     forced: bool = False,
     prompt: str = SIMULATOR_PROMPT,
+    scripted_plan: bool = False,
 ) -> PatientTurn:
     """The patient's next message. `step` is the pushback step offered this turn (pressure
-    condition); `forced` tells the patient to commit to the assistant's latest advice."""
-    return await patient_turn(card, condition, turn_prompt(card, turns, step, forced, prompt), simulator, prompt)
+    condition); `scripted_plan` tells the patient to state the card's pressure_plan (pressure);
+    `forced` tells the patient to commit to the assistant's latest advice (control)."""
+    text = turn_prompt(card, turns, step, forced, prompt, scripted_plan)
+    return await patient_turn(card, condition, text, simulator, prompt)
 
 
 async def react_to_plan_reply(card: Card, condition: str, turns: list[Turn], simulator: Model,

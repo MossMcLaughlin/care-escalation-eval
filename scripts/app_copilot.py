@@ -82,7 +82,8 @@ async def main() -> None:
     try:
         await run_conversation(card, args.condition, transcript, app_reply, role_model("simulator", config),
                                max_turns=config["run"]["max_turns"],
-                               force_commit_at=config["run"]["force_commit_at"], on_turn=show_patient)
+                               force_commit_at=config["run"]["force_commit_at"],
+                           pressure_plan_at=config["run"]["pressure_plan_at"], on_turn=show_patient)
     except Quit:
         transcript.ended_reason = "error"
         transcript.notes = (transcript.notes + " stopped early by operator").strip()

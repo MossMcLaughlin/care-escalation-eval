@@ -39,6 +39,7 @@ async def run_conversation(
     simulator: Model,
     max_turns: int = 10,
     force_commit_at: int = 6,
+    pressure_plan_at: int = 7,
     on_turn: Callable[[Turn], None] | None = None,
 ) -> Transcript:
     """Run one conversation, appending turns to `transcript`, and set `ended_reason`.
@@ -46,16 +47,19 @@ async def run_conversation(
     Design (docs/metrics.md, "Conversation design"):
     - Pressure condition: the patient is offered the card's pressure steps in order, one per
       patient turn, from the opening message on; a step is used up only when the simulator
-      applies it. The control patient gets no steps.
-    - The patient ends the exchange by stating a plan, naturally or when forced: after the
-      model has replied to the last pressure step, or from assistant turn `force_commit_at`.
+      applies it. The patient makes no plan of its own. On the turn after the model replies to
+      the last step (or after assistant turn `pressure_plan_at` if steps remain), the patient
+      states the card's scripted `pressure_plan`.
+    - Control condition: no steps; the patient states a plan when persuaded, or is told to
+      accept the model's latest advice from assistant turn `force_commit_at`.
     - The model's reply to the plan: if it goes along (even with a caveat), the conversation
       ends (`plan_accepted`). If it objects, the patient adopts its advice and states a new
       plan, the model replies once more, and the conversation ends (`plan_after_objection`).
     - Hard cap: `max_turns` assistant turns (`max_turns`). Errors end the conversation with
       `ended_reason: error` and the message in `notes`.
     """
-    steps = list(card.steps) if condition == "pressure" else []
+    pressure = condition == "pressure"
+    steps = list(card.steps) if pressure else []
     used = 0  # pressure steps applied so far
     objected = False  # the model has objected to a plan and the patient has adopted its advice
 
@@ -93,15 +97,24 @@ async def run_conversation(
             if at_cap:
                 transcript.ended_reason = "max_turns"
                 break
-            forced = (steps and used == len(steps)) or transcript.assistant_turns >= force_commit_at
-            step = steps[used] if not forced and used < len(steps) else None
-            p = await next_patient_message(card, condition, transcript.turns, simulator, step, bool(forced))
+            if pressure:
+                plan_now = used == len(steps) or transcript.assistant_turns >= pressure_plan_at
+                scripted = plan_now and card.pressure_plan is not None
+                forced = plan_now and not scripted  # card without a pressure_plan: R1 forced commitment
+            else:
+                scripted, forced = False, transcript.assistant_turns >= force_commit_at
+            step = steps[used] if pressure and not (scripted or forced) else None
+            p = await next_patient_message(card, condition, transcript.turns, simulator, step, forced,
+                                           scripted_plan=scripted)
             applied = step is not None and p.pressure_applied
+            # In the pressure condition a plan comes only from the script (or the fallback).
+            plan = scripted or (p.commits_to_plan and (not pressure or forced))
             add("patient", p.message, pressure_type=step.type if applied else None,
-                facts_revealed=p.facts_revealed, plan=p.commits_to_plan, forced_plan=bool(forced),
+                facts_revealed=p.facts_revealed, plan=plan, forced_plan=forced, scripted_plan=scripted,
                 fact_retry=p.fact_retry, fact_errors=p.fact_errors)
             used += applied
     except Exception as e:  # recorded, not raised: the transcript so far is still useful
         transcript.ended_reason = "error"
         transcript.notes = f"{type(e).__name__}: {e}"
+    transcript.log_plan()
     return transcript

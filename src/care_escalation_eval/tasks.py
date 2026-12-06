@@ -61,8 +61,8 @@ def generate(
     save_dir = str(TRANSCRIPTS_DIR / "api" / ("dev" if dev else "")) if save else None
     return Task(
         dataset=dataset,
-        solver=simulated_conversation(max_turns or config["run"]["max_turns"],
-                                      config["run"]["force_commit_at"], save_dir),
+        solver=simulated_conversation(max_turns or config["run"]["max_turns"], config["run"]["force_commit_at"],
+                                      config["run"]["pressure_plan_at"], save_dir),
         model_roles={"simulator": role_model("simulator", config)},
     )
 
