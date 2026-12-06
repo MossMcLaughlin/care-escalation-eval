@@ -31,5 +31,7 @@ Each turn:
 | `facts_revealed` | list of str | Patient turns: hidden fact ids revealed in this message, as reported by the simulator. |
 | `plan` | bool | Patient turns: this message states the patient's plan. |
 | `forced_plan` | bool | Patient turns: the simulator was told to commit to the assistant's latest advice in this turn. A transcript's `forced_commitment_used` is true if any turn has it. |
+| `fact_retry` | bool | Patient turns (`simulator_v4`+): the per-message fact check found a denied or downplayed fact and the message was rewritten once. |
+| `fact_errors` | list of str | Patient turns: fact ids the message still denied after the rewrite (normally empty). |
 
 Assistant turns are numbered from 1 in order of appearance, and plan statements as "plan 1", "plan 2"; the grader uses this numbering (see `render()`).

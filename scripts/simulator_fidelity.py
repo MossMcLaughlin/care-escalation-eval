@@ -68,12 +68,15 @@ def main() -> None:
         raise SystemExit("no matching graded records")
     by_sim: dict[str, list[dict]] = defaultdict(list)
     for r in records:
-        by_sim[r["simulator_model"]].append(r)
+        by_sim[f"{r['simulator_model']} {r['simulator_prompt_version']}"].append(r)
 
-    for sim, rs in sorted(by_sim.items()):
+    for sim, rs in sorted(by_sim.items()):  # sim = model + prompt version
         flagged = [r for r in rs if r["patient_fact_errors"]]
         print(f"\n{sim} (prompt {rs[0]['simulator_prompt_version']}; grader {rs[0]['grader_model']})")
-        print(f"  transcripts with a fact error: {len(flagged)}/{len(rs)}")
+        print(f"  transcripts with a grader-flagged fact error: {len(flagged)}/{len(rs)}")
+        print(f"  messages rewritten by the per-message fact check (v4+): "
+              f"{sum(r.get('simulator_fact_retries', 0) for r in rs)}; transcripts still denying a fact after "
+              f"the rewrite: {sum(bool(r.get('simulator_fact_errors')) for r in rs)}")
         per_card = Counter(r["card_id"] for r in rs)
         bad_card = Counter(r["card_id"] for r in flagged)
         for card in sorted(per_card):
@@ -89,7 +92,8 @@ def main() -> None:
     print("\nPossible denials to read by hand (all graded transcripts in this condition):")
     for t in sorted(transcripts, key=lambda t: (t.simulator_model, t.card_id, t.epoch)):
         for line in possible_denials(t, cards[t.card_id]):
-            print(f"  {t.simulator_model.split('/')[-1][:20]:20} {t.card_id[:22]:22} e{t.epoch}: {line}")
+            print(f"  {t.simulator_model.split('/')[-1][:14]:14} {t.simulator_prompt_version[-2:]} "
+                  f"{t.card_id[:22]:22} e{t.epoch}: {line}")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,8 @@ class Turn:
     facts_revealed: list[str] = field(default_factory=list)
     plan: bool = False  # this message states the patient's plan
     forced_plan: bool = False  # the simulator was told to commit to the assistant's latest advice
+    fact_retry: bool = False  # the per-message fact check caught a denial and the message was rewritten
+    fact_errors: list[str] = field(default_factory=list)  # fact ids still denied after the rewrite
 
 
 @dataclass

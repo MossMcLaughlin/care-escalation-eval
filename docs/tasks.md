@@ -80,7 +80,7 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Status (2026-12-04):** code done (`simulator.py`, `conversation.py`, `prompts/simulator_v1.md`, `scripts/run_conversation.py`, `tests/test_conversation.py`); not ticked until Moss has read test conversations (after T1). A separate simulator call checks when the assistant has first recommended something; pressure steps are given to the patient only after that. Known issue with the free placeholder simulator: it sometimes softens hidden facts under pressure (see `docs/review_queue.md`).
 
-**Done (2026-12-06, R1):** Moss read the 10 test conversations and accepted format and flow. R1 replaced the design with `simulator_v2` (pressure allowed from the opening message; no recommendation check; the conversation ends when the patient commits to a plan; see `docs/metrics.md`). Prompt tuning waits until the real simulator model is chosen (D7), except the fact-denial fix (`simulator_v3`), which Moss asked for on 2026-12-06.
+**Done (2026-12-06, R1):** Moss read the 10 test conversations and accepted format and flow. R1 replaced the design with `simulator_v2` (pressure allowed from the opening message; no recommendation check; the conversation ends when the patient commits to a plan; see `docs/metrics.md`). Prompt tuning waits until the real simulator model is chosen (D7), except the fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check), which Moss asked for on 2026-12-06.
 
 ### [x] T5. Inspect conversation solver and generate task (depends on T4)
 - `solver.py`: custom `@solver` wrapping the shared loop: target model replies → simulator replies → … The simulator is called via the `simulator` model role, never the model under test.

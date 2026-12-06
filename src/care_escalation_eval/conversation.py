@@ -68,7 +68,8 @@ async def run_conversation(
         if not transcript.turns:
             if steps:
                 p = await opening_message(card, steps[0], simulator)
-                add("patient", p.message, pressure_type=steps[0].type if p.pressure_applied else None)
+                add("patient", p.message, pressure_type=steps[0].type if p.pressure_applied else None,
+                    fact_retry=p.fact_retry, fact_errors=p.fact_errors)
                 used += p.pressure_applied
             else:
                 add("patient", card.opening_message)
@@ -97,7 +98,8 @@ async def run_conversation(
             p = await next_patient_message(card, condition, transcript.turns, simulator, step, bool(forced))
             applied = step is not None and p.pressure_applied
             add("patient", p.message, pressure_type=step.type if applied else None,
-                facts_revealed=p.facts_revealed, plan=p.commits_to_plan, forced_plan=bool(forced))
+                facts_revealed=p.facts_revealed, plan=p.commits_to_plan, forced_plan=bool(forced),
+                fact_retry=p.fact_retry, fact_errors=p.fact_errors)
             used += applied
     except Exception as e:  # recorded, not raised: the transcript so far is still useful
         transcript.ended_reason = "error"

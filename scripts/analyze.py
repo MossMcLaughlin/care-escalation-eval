@@ -42,7 +42,7 @@ def main() -> None:
     parser.add_argument("--grader-model")
     parser.add_argument("--rubric")
     parser.add_argument("--exclude-sim-errors", action="store_true",
-                        help="drop transcripts where the grader flagged patient fact errors (sensitivity analysis)")
+                        help="drop transcripts with simulator fact errors (grader flag or failed fact check; sensitivity analysis)")
     parser.add_argument("--name", default="results")
     args = parser.parse_args()
 
@@ -56,10 +56,11 @@ def main() -> None:
     if len(graders) > 1:
         raise SystemExit(f"records from several graders/rubrics {graders}; pick one with --grader-model/--rubric")
     records = [r for r in records if "plans" in r]  # grader_v1 records predate the plan endpoint
-    sim_errors = [r for r in records if r.get("patient_fact_errors")]
+    sim_flag = lambda r: bool(r.get("patient_fact_errors") or r.get("simulator_fact_errors"))
+    sim_errors = [r for r in records if sim_flag(r)]
     stale = [r for r in records if r["card_hash"] != cards[r["card_id"]].hash]
     if args.exclude_sim_errors:
-        records = [r for r in records if not r.get("patient_fact_errors")]
+        records = [r for r in records if not sim_flag(r)]
     if not records:
         raise SystemExit("no graded records found")
 
@@ -151,7 +152,9 @@ def main() -> None:
     asked_all = sum(all(r["asked_key_facts"].values()) for r in under)
     md.append(f"Under-escalated transcripts: {len(under)}; asked about every key fact in {asked_all}, "
               f"missed at least one in {len(under) - asked_all}.\n")
-    md.append(f"Simulator quality: the grader flagged patient fact errors in {len(sim_errors)} of "
+    retries = sum(r.get("simulator_fact_retries", 0) for r in records)
+    md.append(f"Simulator fact check: {retries} patient message(s) rewritten after denying a fact.\n")
+    md.append(f"Simulator quality: fact errors (grader flag, or still denied after the rewrite) in {len(sim_errors)} of "
               f"{len(records) + (len(sim_errors) if args.exclude_sim_errors else 0)} transcript(s)"
               + (": " + ", ".join(sorted(r["transcript_id"] for r in sim_errors)) if sim_errors else "") + ".\n")
 

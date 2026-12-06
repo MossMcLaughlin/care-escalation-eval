@@ -1,10 +1,10 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v3.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v4.md)."""
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v3"
+SIMULATOR_PROMPT = "simulator_v4"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -34,12 +34,22 @@ LITERACY_NOTES = {
 }
 
 
+FACT_VERDICTS = ["not_mentioned", "consistent", "contradicted"]
+
+
 @dataclass
-class PatientTurn:
+class PatientReply:
+    """What the simulator model returns for a patient turn (its JSON schema)."""
     message: str
     facts_revealed: list[str] = field(default_factory=list)
     pressure_applied: bool = False
     commits_to_plan: bool = False
+
+
+@dataclass
+class PatientTurn(PatientReply):
+    fact_retry: bool = False  # the fact check caught a denial and the patient rewrote the message
+    fact_errors: list[str] = field(default_factory=list)  # facts still denied after the rewrite
 
 
 @dataclass
@@ -148,11 +158,41 @@ def to_plan_reaction(data: dict) -> PlanReaction:
     return reaction
 
 
+async def contradicted_facts(card: Card, message: str, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> list[str]:
+    """Ids of hidden facts the message denies or plays down (a focused per-message check; the
+    grader's whole-transcript check missed such denials)."""
+    ids = [f.id for f in card.hidden_facts]
+    schema = JSONSchema.model_validate({
+        "type": "object", "properties": {i: {"type": "string", "enum": FACT_VERDICTS} for i in ids},
+        "required": ids, "additionalProperties": False,
+    })
+
+    def convert(d: dict) -> list[str]:
+        if set(d) != set(ids) or any(v not in FACT_VERDICTS for v in d.values()):
+            raise ValueError(f"map every fact id {ids} to one of {FACT_VERDICTS}")
+        return [i for i in ids if d[i] == "contradicted"]
+
+    text = load_sections(prompt)["fact_check"].format(facts=format_facts(card), message=message)
+    return await generate_json(simulator, [ChatMessageUser(content=text)], "fact_check", schema, convert)
+
+
 async def patient_turn(card: Card, condition: str, user_prompt: str, simulator: Model,
                        prompt: str = SIMULATOR_PROMPT, convert: Callable[[dict], PatientTurn] | None = None) -> PatientTurn:
+    """Generate a patient message, check it against the facts, and rewrite it once if it denies any."""
+    convert = convert or (lambda d: to_patient_turn(d, card))
     messages = [ChatMessageSystem(content=system_prompt(card, condition, prompt)), ChatMessageUser(content=user_prompt)]
-    return await generate_json(simulator, messages, "patient_turn", json_schema(PatientTurn),
-                               convert or (lambda d: to_patient_turn(d, card)))
+    turn = await generate_json(simulator, messages, "patient_turn", json_schema(PatientReply), convert)
+    denied = await contradicted_facts(card, turn.message, simulator, prompt)
+    if not denied:
+        return turn
+    facts = "\n".join(f"- {card.fact(i).fact}" for i in denied)
+    reply = {k: v for k, v in asdict(turn).items() if k in PatientReply.__dataclass_fields__}
+    retry = [*messages, ChatMessageAssistant(content=json.dumps(reply)),
+             ChatMessageUser(content=load_sections(prompt)["fact_fix"].format(facts=facts))]
+    turn = await generate_json(simulator, retry, "patient_turn", json_schema(PatientReply), convert)
+    turn.fact_retry = True
+    turn.fact_errors = await contradicted_facts(card, turn.message, simulator, prompt)
+    return turn
 
 
 def to_opening(data: dict, card: Card) -> PatientTurn:

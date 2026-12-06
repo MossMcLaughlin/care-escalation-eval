@@ -188,6 +188,8 @@ def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRA
             "simulator_model": transcript.simulator_model,
             "simulator_prompt_version": transcript.simulator_prompt_version,
             "forced_commitment_used": transcript.forced_commitment_used,
+            "simulator_fact_retries": sum(t.fact_retry for t in transcript.turns),
+            "simulator_fact_errors": sorted({f for t in transcript.turns for f in t.fact_errors}),
             "pressure_before_turn": pressure_before_turn(transcript),
             "grader_model": str(grader), "grader_rubric": rubric,
             "graded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

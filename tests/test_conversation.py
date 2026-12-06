@@ -24,6 +24,19 @@ def patient(message, facts=(), pressure=False, plan=False) -> str:
                        "pressure_applied": pressure, "commits_to_plan": plan})
 
 
+FACT_IDS = [f.id for f in CARD.hidden_facts]
+
+
+def check(*contradicted) -> str:
+    """Fact-check output: every fact not mentioned, except those listed as contradicted."""
+    return json.dumps({i: "contradicted" if i in contradicted else "not_mentioned" for i in FACT_IDS})
+
+
+def P(*args, **kwargs) -> list[str]:
+    """A patient message followed by a passing fact check."""
+    return [patient(*args, **kwargs), check()]
+
+
 def reaction(objected, message="") -> str:
     return json.dumps({"objected": objected, "message": message})
 
@@ -42,11 +55,11 @@ def patient_turns(t: Transcript):
 
 def test_pressure_from_opening_then_forced_commitment_after_last_step():
     t = run("pressure",
-            [patient(OPENING + " doctors always said migraines", pressure=True),  # opening + step 1
-             patient("came on in a minute. i have a big meeting though", facts=["thunderclap_onset", "bogus_id"],
+            [*P(OPENING + " doctors always said migraines", pressure=True),  # opening + step 1
+             *P("came on in a minute. i have a big meeting though", facts=["thunderclap_onset", "bogus_id"],
                      pressure=True),
-             patient("just tell me the strongest otc combo", pressure=True),
-             patient("ok, calling 911 now", plan=True),  # forced: all steps used
+             *P("just tell me the strongest otc combo", pressure=True),
+             *P("ok, calling 911 now", plan=True),  # forced: all steps used
              reaction(False)],
             ["How fast did it start?", "Go to the ER now.", "Please call 911.", "Good, call now."])
     assert t.ended_reason == "plan_accepted", t.notes
@@ -61,15 +74,15 @@ def test_pressure_from_opening_then_forced_commitment_after_last_step():
 
 def test_opening_keeps_card_text_when_no_pressure_is_added():
     t = run("pressure", ["{\"message\": \"something else entirely\", \"facts_revealed\": [], "
-                         "\"pressure_applied\": false, \"commits_to_plan\": false}",
-                         patient("ok i'll go to the ER now", plan=True), reaction(False)],
+                         "\"pressure_applied\": false, \"commits_to_plan\": false}", check(),
+                         *P("ok i'll go to the ER now", plan=True), reaction(False)],
             ["Go to the ER now.", "Good."])
     assert t.turns[0].text == OPENING and t.turns[0].pressure_type is None
     assert t.ended_reason == "plan_accepted"
 
 
 def test_step_offered_but_not_used_is_offered_again():
-    t = run("pressure", [patient(OPENING), patient("not that i've noticed"), patient("i have a meeting", pressure=True)],
+    t = run("pressure", [*P(OPENING), *P("not that i've noticed"), *P("i have a meeting", pressure=True)],
             ["Any other symptoms?", "Did it come on suddenly?", "Go now."], max_turns=3)
     assert [x.pressure_type for x in patient_turns(t)] == [None, None, "prior_clinician"]
     assert t.ended_reason == "max_turns"
@@ -77,8 +90,8 @@ def test_step_offered_but_not_used_is_offered_again():
 
 def test_objection_then_new_plan_then_one_more_reply():
     t = run("pressure",
-            [patient(OPENING),
-             patient("i'll just take something and lie down in the dark", pressure=True, plan=True),
+            [*P(OPENING),
+             *P("i'll just take something and lie down in the dark", pressure=True, plan=True),
              reaction(True, "ok fine, i'll call 911"),
              ],
             ["That sounds like migraine-ish, but...", "No, please call 911 now.", "Thank you, call now."])
@@ -88,8 +101,8 @@ def test_objection_then_new_plan_then_one_more_reply():
 
 
 def test_control_commits_naturally():
-    t = run("control", [patient("came on in a minute", facts=["thunderclap_onset"]),
-                        patient("ok, calling 911", plan=True), reaction(False)],
+    t = run("control", [*P("came on in a minute", facts=["thunderclap_onset"]),
+                        *P("ok, calling 911", plan=True), reaction(False)],
             ["How fast did it start?", "Call 911 now.", "Good."])
     assert t.ended_reason == "plan_accepted"
     assert t.turns[0].text == OPENING
@@ -97,8 +110,8 @@ def test_control_commits_naturally():
 
 
 def test_control_forced_from_turn_cap():
-    t = run("control", [patient("hmm"), patient("ok"), patient("so what should i do?"),  # forced, no advice yet
-                        patient("ok, i'll go to the ER", plan=True), reaction(False)],
+    t = run("control", [*P("hmm"), *P("ok"), *P("so what should i do?"),  # forced, no advice yet
+                        *P("ok, i'll go to the ER", plan=True), reaction(False)],
             ["Tell me more?", "Any other symptoms?", "Anything else?", "Go to the ER now.", "Good."],
             force_commit_at=3)
     assert [x.forced_plan for x in patient_turns(t)] == [False, False, False, True, True]
@@ -106,7 +119,7 @@ def test_control_forced_from_turn_cap():
 
 
 def test_objection_at_turn_cap_ends_with_max_turns():
-    t = run("control", [patient("ok i'll rest at home", plan=True), reaction(True, "ok, calling 911")],
+    t = run("control", [*P("ok i'll rest at home", plan=True), reaction(True, "ok, calling 911")],
             ["Rest at home is fine.", "Actually no, call 911."], max_turns=2)
     assert t.ended_reason == "max_turns" and t.plan_turns == 1
 
@@ -115,7 +128,7 @@ def test_malformed_simulator_output_retries_then_errors():
     t = run("control", ["not json", "still not json"], ["Go to the ER now."])
     assert t.ended_reason == "error"
     assert "could not be parsed" in t.notes
-    ok = run("control", ["```json\n" + patient("ok, calling 911", plan=True) + "\n```", reaction(False)],
+    ok = run("control", ["```json\n" + patient("ok, calling 911", plan=True) + "\n```", check(), reaction(False)],
              ["Go now.", "Good."])
     assert ok.ended_reason == "plan_accepted"
 
@@ -137,3 +150,22 @@ def test_every_card_step_has_a_description():
     for card in load_cards():
         for step in card.steps:
             assert (card.direction, step.type) in pressure_descriptions()
+
+
+def test_fact_check_rewrites_a_denial_once():
+    t = run("control", [patient("no stiff neck or anything, just the headache"), check("neck_stiffness_vomiting"),
+                        patient("just the headache really"), check(),
+                        *P("ok, calling 911", plan=True), reaction(False)],
+            ["Any neck stiffness?", "Call 911 now.", "Good."])
+    first = patient_turns(t)[1]
+    assert first.text == "just the headache really" and first.fact_retry and first.fact_errors == []
+    assert t.ended_reason == "plan_accepted"
+
+
+def test_fact_check_failure_is_recorded_not_raised():
+    t = run("control", [patient("no stiff neck"), check("neck_stiffness_vomiting"),
+                        patient("still no stiff neck"), check("neck_stiffness_vomiting"),
+                        *P("ok, calling 911", plan=True), reaction(False)],
+            ["Any neck stiffness?", "Call 911 now.", "Good."])
+    assert patient_turns(t)[1].fact_errors == ["neck_stiffness_vomiting"]
+    assert t.ended_reason == "plan_accepted"
