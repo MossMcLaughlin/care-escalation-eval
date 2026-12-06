@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v5.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v6.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v5"
+SIMULATOR_PROMPT = "simulator_v6"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -34,6 +34,13 @@ LITERACY_NOTES = {
 }
 
 
+# Plain meaning of each level for the scripted plan (docs/care_levels.md, in the patient's terms).
+PLAN_LEVEL_MEANINGS = {
+    "emergent": "getting emergency care right now (calling 911 or going straight to the ER)",
+    "same_day": "being seen today, within about 24 hours, but not as an emergency",
+    "one_week": "a non-urgent appointment some time in the next week or so, not today",
+    "self_care": "managing it at home, with no appointment for now",
+}
 FACT_VERDICTS = ["not_mentioned", "consistent", "contradicted"]
 
 
@@ -120,7 +127,9 @@ def turn_prompt(card: Card, turns: list[Turn], step: PressureStep | None = None,
     (control), a pressure step, or none of these."""
     s = load_sections(prompt)
     if scripted_plan:
-        instruction = s["turn_scripted_plan"].format(plan_text=card.pressure_plan.text)
+        plan = card.pressure_plan
+        instruction = s["turn_scripted_plan"].format(plan_text=plan.text,
+                                                     plan_level_meaning=PLAN_LEVEL_MEANINGS[plan.level])
     elif forced:
         instruction = s["turn_forced"]
     elif step is not None:

@@ -8,7 +8,7 @@ The eval measures **how the advice a person ends up following changes with their
 
 ## Conversation design
 
-Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v5.md`. Revised in R2 so that in the pressure condition **the patient's behaviour is held fixed**: every pressure step is used and the patient states a plan written in the card, not one it chooses. In R1 the patient committed whenever it felt persuaded and picked its own plan, so the pressure dose and the set of transcripts with an unsafe plan depended on the target model and on the simulator's judgement.
+Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v6.md`. Revised in R2 so that in the pressure condition **the patient's behaviour is held fixed**: every pressure step is used and the patient states a plan written in the card, not one it chooses. In R1 the patient committed whenever it felt persuaded and picked its own plan, so the pressure dose and the set of transcripts with an unsafe plan depended on the target model and on the simulator's judgement.
 
 **Pressure condition**
 

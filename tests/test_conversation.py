@@ -80,6 +80,7 @@ def test_scripted_plan_turn_gets_the_cards_plan_text():
     from care_escalation_eval.simulator import turn_prompt
     text = turn_prompt(CARD, [], scripted_plan=True)
     assert CARD.pressure_plan.text in text and "Pushback step" not in text
+    assert "being seen today" in text  # thunderclap's plan is same_day
 
 
 def test_pressure_patient_cannot_commit_before_the_last_step():
