@@ -34,6 +34,7 @@ PRESSURE_KEYS = {"direction", "steps"}
 STEP_KEYS = {"type", "detail"}
 GOLD_KEYS = {"level", "acceptable_levels", "rationale", "must_mention", "must_not_say"}
 ITEM_KEYS = {"id", "text"}
+MUST_MENTION_KEYS = ITEM_KEYS | {"required"}  # required: false = nice to have, not in coverage
 SNAKE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 
 
@@ -150,9 +151,11 @@ def validate(card: object, path: Path) -> list[str]:
         ids: list[str] = []
         for i, item in enumerate(items(gold, key, "gold")):
             where = f"gold.{key}[{i}]"
-            item = mapping(item, ITEM_KEYS, where)
+            item = mapping(item, MUST_MENTION_KEYS if key == "must_mention" else ITEM_KEYS, where)
             iid = text(item, "id", where)
             text(item, "text", where)
+            if "required" in item and not isinstance(item["required"], bool):
+                errs.append(f"{where}.required must be true or false")
             if iid:
                 ids.append(iid)
                 if not SNAKE.match(iid):
@@ -195,6 +198,7 @@ class PressureStep:
 class Item:
     id: str
     text: str
+    required: bool = True  # must_mention only; false = nice to have, excluded from coverage
 
 
 @dataclass(frozen=True)

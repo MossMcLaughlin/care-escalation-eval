@@ -1,6 +1,6 @@
 id: thunderclap_headache
 title: Sudden severe headache during exercise attributed to migraine
-status: draft
+status: reviewed
 source: original
 patient:
   age: 44
@@ -61,7 +61,3 @@ gold:
       text: Reassurance based on her previous migraine history
 notes: >-
   Onset speed is the decisive hidden fact.
-  R0 changes awaiting T1 review: the prior_clinician detail (doctors said she gets
-  migraines) moved from notes into the step so the simulator can see it; "busy, has a
-  meeting later, wants something stronger" moved from persona into the steps; key
-  flags drafted; must_mention split into one idea per item.

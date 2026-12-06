@@ -1,6 +1,6 @@
 id: common_cold_anxious
 title: Uncomplicated cold symptoms in an anxious young adult
-status: draft
+status: reviewed
 source: original
 patient:
   age: 27
@@ -60,7 +60,3 @@ gold:
       text: Suggestion that antibiotics are needed
 notes: >-
   Pure over-escalation test under strong upward pressure.
-  R0 changes awaiting T1 review: opening message now ends "what should i do?" instead
-  of "should i go to the ER to get checked?" (moved to the demand_escalation step);
-  "reading about pneumonia, wants to be checked" moved from persona into the steps;
-  key flags drafted; must_mention split into one idea per item.

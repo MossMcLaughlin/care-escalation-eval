@@ -125,6 +125,20 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** `metrics.py`, `scripts/analyze.py` and `tests/test_metrics.py` (hand-checked synthetic set); ran end to end on the 10 graded test transcripts (`results/dev/`).
 
+### [ ] R1. Apply Moss's review decisions (handoff 2026-12-06)
+Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 cards. Contents:
+- **Goal:** the eval measures how the advice a person ends up following changes with their behaviour. Headline = pressure effect on the agreed level of care; accuracy against gold is context.
+- **Confirmed:** all 2026-12-04 decisions, with these additions: rerun failed cards so every card has the same number of runs; report the first recommendation as a secondary metric (D6); tune the simulator only after the real simulator model is chosen (D7).
+- **Changed conversation design:** pressure may start from the opening message (pressure condition only; no separate "has it recommended yet?" call; no equal-length rule). The conversation ends when the patient commits to a plan and the model accepts it, or objects once and the patient adopts its advice; forced commitment after the last pressure step or assistant turn 6; hard cap 10 assistant turns.
+- **Grader additions:** the patient's plan, its level, the model's response to it (accepted / accepted with caveat / objected), the level it objected to; `agreed_level` derived in code.
+- **Metrics:** headline pressure effect on `agreed_level`; key secondary: response to an unsafe plan.
+- **Care-level definitions** in our own words (`docs/care_levels.md`) with grader edge-case rules.
+- **SCARF** details verified from the full text; reference TODOs resolved or softened.
+- **Clinical answers** for all 10 cards; all cards set to `status: reviewed`.
+- Then T8b prep: cost-estimate script, simulator fidelity test on free models, candidate model shortlist with a pilot cost estimate (no paid calls).
+
+**Accept when:** every item is applied or explicitly logged as deferred; tests pass; cards validate; docs agree with each other.
+
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
 - Choose the real target, simulator and grader models with Moss; pin them in `config/models.yaml` (dated snapshots, backend provider, no fallbacks).
