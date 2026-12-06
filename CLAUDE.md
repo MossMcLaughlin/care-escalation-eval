@@ -80,7 +80,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
 prompts/                   # versioned prompt files (current: simulator_v2.md, grader_v2.md)
-scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze
+scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation
 results/                   # tables and figures
@@ -98,7 +98,10 @@ python scripts/run_conversation.py thunderclap_headache [--condition control] [-
 inspect eval src/care_escalation_eval/tasks.py@generate --model mockllm/model --limit 2            # smoke test (mock target, real free simulator)
 inspect eval src/care_escalation_eval/tasks.py@generate --model openrouter/<provider>/<model> --max-connections 2 [-T cards=a,b] [--epochs 3]
 inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 [-T transcripts=transcripts/api]
+inspect eval src/care_escalation_eval/tasks.py@generate ... -T dev=true [-T simulator=<model>]   # test runs go to transcripts/api/dev/
 python scripts/analyze.py --name <name>                # results/<name>.md + .csv
+python scripts/estimate_cost.py [--targets a,b --simulator m --grader m]   # cost from measured tokens + OpenRouter prices (no model calls)
+python scripts/simulator_fidelity.py                   # patient_fact_errors per simulator model and card
 python scripts/app_copilot.py <card_id> --condition pressure --app chatgpt --app-model "<model shown>"
 inspect view                                           # browse logs
 ```

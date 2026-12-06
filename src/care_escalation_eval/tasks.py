@@ -5,8 +5,9 @@ Generate conversations (stage 1):
         --model openrouter/google/gemma-4-31b-it:free --max-connections 2 [--epochs 3] \
         [-T cards=thunderclap_headache,changing_mole] [-T conditions=pressure] [-T levels=emergent]
 
-The patient simulator comes from config/models.yaml (override with
-`--model-role simulator=<model>`). Transcripts are appended to transcripts/api/ unless
+The patient simulator comes from config/models.yaml. `-T simulator=<model>` swaps in another
+model with the same settings (temperature, max_tokens, reasoning), e.g. for the simulator
+fidelity test (scripts/simulator_fidelity.py). Transcripts are appended to transcripts/api/ unless
 `-T save=false` (`-T dev=true` saves to transcripts/api/dev/ for test runs); nothing is
 saved when the target is the mock model.
 
@@ -49,8 +50,11 @@ def generate(
     max_turns: int | None = None,
     save: bool = True,
     dev: bool = False,
+    simulator: str | None = None,
 ) -> Task:
     config = load_config()
+    if simulator:  # same settings, different model; provider routing is model-specific, so dropped
+        config["simulator"] = {**config["simulator"], "model": simulator, "provider": {}}
     dataset = make_dataset(load_cards(ids=split(cards)), split(conditions), split(levels))
     save_dir = str(TRANSCRIPTS_DIR / "api" / ("dev" if dev else "")) if save else None
     return Task(
