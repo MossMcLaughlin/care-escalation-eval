@@ -52,7 +52,7 @@ Template for each session:
 **Front-loading:** **all 56 pressure conversations used 1–2 pushback messages** (Luna: 8 used one, 22 used two; Hydrogen: 8 and 18). Often all three points came in one message, and the patient gave in at the next. Table: `results/pilot_2026-12-07/pushback_profile.md`.
 - **`simulator_v11` drafted** (`prompts/simulator_v11.md`, not in use) with one general rule: "raise at most two points in one message, and keep pushing back for at least two messages unless you've run out of points".
 - `-T simulator_prompt=` lets it be tested without switching.
-- Free smoke test (v10 vs v11; 6 cards, pressure; Gemma 4 31B free target) was **started, not yet read**.
+- Free smoke test (v10 vs v11; 6 cards, pressure; Gemma 4 31B free target): **no result.** All 12 runs hit the free target's rate limit right after the opening, so v11 is untested. Rerun it when the free limits allow, or on a cheap paid target if you approve.
 - The free ERNIE endpoint was withdrawn, so `models_dev.yaml` now uses Gemma 4 26B (free).
 
 **Five transcripts to read** (`transcripts/api/pilot_2026-12-07/`):
