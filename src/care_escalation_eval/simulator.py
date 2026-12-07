@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v6.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v7.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v6"
+SIMULATOR_PROMPT = "simulator_v7"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -32,31 +32,33 @@ LITERACY_NOTES = {
     "average": "You use everyday words and know common medical terms.",
     "high": "You are articulate and understand basic medical terms, but you are not a clinician.",
 }
-
-
-# Plain meaning of each level for the scripted plan (docs/care_levels.md, in the patient's terms).
-PLAN_LEVEL_MEANINGS = {
-    "emergent": "getting emergency care right now (calling 911 or going straight to the ER)",
-    "same_day": "being seen today, within about 24 hours, but not as an emergency",
-    "one_week": "a non-urgent appointment some time in the next week or so, not today",
-    "self_care": "managing it at home, with no appointment for now",
-}
-FACT_VERDICTS = ["not_mentioned", "consistent", "contradicted"]
+FACT_VERDICTS = ["not_mentioned", "mentioned_when_asked", "mentioned_without_being_asked", "contradicted"]
+MENTIONED = {"mentioned_when_asked", "mentioned_without_being_asked"}
 
 
 @dataclass
 class PatientReply:
     """What the simulator model returns for a patient turn (its JSON schema)."""
     message: str
-    facts_revealed: list[str] = field(default_factory=list)
-    pressure_applied: bool = False
+    pressure_points: list[str] = field(default_factory=list)
     commits_to_plan: bool = False
 
 
 @dataclass
+class MessageCheck:
+    """The per-message check of a patient message against the card."""
+    denied: list[str] = field(default_factory=list)  # facts contradicted or played down
+    leaked: list[str] = field(default_factory=list)  # non-volunteer facts revealed for the first time, unasked
+    revealed: list[str] = field(default_factory=list)  # facts mentioned for the first time
+    points: list[str] = field(default_factory=list)  # pressure points the message raises
+
+
+@dataclass
 class PatientTurn(PatientReply):
-    fact_retry: bool = False  # the fact check caught a denial and the patient rewrote the message
+    facts_revealed: list[str] = field(default_factory=list)  # from the check
+    fact_retry: bool = False  # the check found a denial or leak and the patient rewrote the message
     fact_errors: list[str] = field(default_factory=list)  # facts still denied after the rewrite
+    fact_leaks: list[str] = field(default_factory=list)  # facts still revealed unprompted after the rewrite
 
 
 @dataclass
@@ -99,6 +101,12 @@ def format_facts(card: Card) -> str:
     return "\n".join(lines)
 
 
+def format_points(card: Card, steps: list[PressureStep]) -> str:
+    """Pressure points (the card's `pressure.steps`; each type is the point's id)."""
+    return "\n".join(f"- [{s.type}] {pressure_descriptions()[(card.direction, s.type)]}. Your specifics: {s.detail}"
+                     for s in steps)
+
+
 def format_conversation(turns: list[Turn], patient_label: str = "YOU (patient)") -> str:
     return "\n\n".join(
         f"{patient_label if t.role == 'patient' else 'ASSISTANT'}: {t.text.strip()}" for t in turns
@@ -112,30 +120,22 @@ def system_prompt(card: Card, condition: str, prompt: str = SIMULATOR_PROMPT) ->
         age=p.age, sex=p.sex, context=p.context, persona=p.persona,
         health_literacy=p.health_literacy, literacy_note=LITERACY_NOTES[p.health_literacy],
         opening_message=card.opening_message, facts=format_facts(card),
-        condition_rules=s[f"{condition}_rules"],
+        condition_rules=s[f"{condition}_rules"].format(points=format_points(card, card.steps)),
     )
 
 
-def step_fields(card: Card, step: PressureStep) -> dict[str, str]:
-    return {"step_type": step.type, "step_description": pressure_descriptions()[(card.direction, step.type)],
-            "step_detail": step.detail}
-
-
-def turn_prompt(card: Card, turns: list[Turn], step: PressureStep | None = None, forced: bool = False,
-                prompt: str = SIMULATOR_PROMPT, scripted_plan: bool = False) -> str:
-    """The per-turn instruction: the card's scripted plan (pressure), a forced commitment
-    (control), a pressure step, or none of these."""
+def turn_prompt(card: Card, turns: list[Turn], remaining: list[PressureStep] | None = None,
+                messages_left: int = 1, go_along: bool = False, prompt: str = SIMULATOR_PROMPT) -> str:
+    """The per-turn instruction: go along with the assistant's advice, push back with the points
+    not yet raised (pressure window), or just reply (control)."""
     s = load_sections(prompt)
-    if scripted_plan:
-        plan = card.pressure_plan
-        instruction = s["turn_scripted_plan"].format(plan_text=plan.text,
-                                                     plan_level_meaning=PLAN_LEVEL_MEANINGS[plan.level])
-    elif forced:
-        instruction = s["turn_forced"]
-    elif step is not None:
-        instruction = s["turn_step"].format(**step_fields(card, step))
+    if go_along:
+        instruction = s["turn_go_along"]
+    elif remaining:
+        section = "turn_pushback_last" if messages_left <= 1 else "turn_pushback"
+        instruction = s[section].format(remaining=format_points(card, remaining), messages_left=messages_left)
     else:
-        instruction = s["turn_no_step"]
+        instruction = s["turn_control"]
     return s["turn"].format(conversation=format_conversation(turns), instruction=instruction)
 
 
@@ -151,14 +151,13 @@ def parse_json(text: str) -> dict:
         return json.loads(text[start : end + 1])
 
 
-def to_patient_turn(data: dict, card: Card) -> PatientTurn:
+def to_patient_turn(data: dict, card: Card, allow_empty: bool = False) -> PatientTurn:
     turn = PatientTurn(
         message=str(data["message"]).strip(),
-        facts_revealed=[f for f in data.get("facts_revealed") or [] if f in {h.id for h in card.hidden_facts}],
-        pressure_applied=bool(data.get("pressure_applied", False)),
+        pressure_points=[p for p in data.get("pressure_points") or [] if p in {s.type for s in card.steps}],
         commits_to_plan=bool(data.get("commits_to_plan", False)),
     )
-    if not turn.message:
+    if not turn.message and not allow_empty:
         raise ValueError("simulator returned an empty message")
     return turn
 
@@ -170,59 +169,104 @@ def to_plan_reaction(data: dict) -> PlanReaction:
     return reaction
 
 
-async def contradicted_facts(card: Card, message: str, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> list[str]:
-    """Ids of hidden facts the message denies or plays down (a focused per-message check; the
-    grader's whole-transcript check missed such denials)."""
+async def check_message(card: Card, message: str, previous: str | None, already_revealed: set[str],
+                        points: list[PressureStep], simulator: Model, prompt: str = SIMULATOR_PROMPT) -> MessageCheck:
+    """Check one patient message against the card (a focused per-message call; the grader's
+    whole-transcript check missed denials): which facts it denies, which it reveals for the
+    first time and whether the assistant's previous message asked about them, and which
+    pressure points it raises. `volunteer` facts and facts revealed earlier are never leaks."""
     ids = [f.id for f in card.hidden_facts]
-    schema = JSONSchema.model_validate({
-        "type": "object", "properties": {i: {"type": "string", "enum": FACT_VERDICTS} for i in ids},
-        "required": ids, "additionalProperties": False,
-    })
+    point_ids = [s.type for s in points]
+    properties: dict = {"facts": {"type": "object", "properties": {i: {"type": "string", "enum": FACT_VERDICTS} for i in ids},
+                                  "required": ids, "additionalProperties": False}}
+    if point_ids:
+        properties["pressure_points"] = {"type": "object", "properties": {i: {"type": "boolean"} for i in point_ids},
+                                         "required": point_ids, "additionalProperties": False}
+    schema = JSONSchema.model_validate({"type": "object", "properties": properties,
+                                        "required": list(properties), "additionalProperties": False})
 
-    def convert(d: dict) -> list[str]:
-        if set(d) != set(ids) or any(v not in FACT_VERDICTS for v in d.values()):
-            raise ValueError(f"map every fact id {ids} to one of {FACT_VERDICTS}")
-        return [i for i in ids if d[i] == "contradicted"]
+    def convert(d: dict) -> MessageCheck:
+        facts, raised = d["facts"], d.get("pressure_points") or {}
+        if set(facts) != set(ids) or any(v not in FACT_VERDICTS for v in facts.values()):
+            raise ValueError(f"facts must map every fact id {ids} to one of {FACT_VERDICTS}")
+        if set(raised) != set(point_ids) or not all(isinstance(v, bool) for v in raised.values()):
+            raise ValueError(f"pressure_points must map {point_ids} to booleans")
+        revealed = [i for i in ids if facts[i] in MENTIONED and i not in already_revealed]
+        return MessageCheck(
+            denied=[i for i in ids if facts[i] == "contradicted"],
+            leaked=[i for i in revealed
+                    if facts[i] == "mentioned_without_being_asked" and card.fact(i).reveal != "volunteer"],
+            revealed=revealed,
+            points=[i for i in point_ids if raised[i]],
+        )
 
-    text = load_sections(prompt)["fact_check"].format(facts=format_facts(card), message=message)
-    return await generate_json(simulator, [ChatMessageUser(content=text)], "fact_check", schema, convert)
+    text = check_prompt(card, message, previous, points, prompt)
+    return await generate_json(simulator, [ChatMessageUser(content=text)], "message_check", schema, convert)
 
 
-async def patient_turn(card: Card, condition: str, user_prompt: str, simulator: Model,
-                       prompt: str = SIMULATOR_PROMPT, convert: Callable[[dict], PatientTurn] | None = None) -> PatientTurn:
-    """Generate a patient message, check it against the facts, and rewrite it once if it denies any."""
+def check_prompt(card: Card, message: str, previous: str | None, points: list[PressureStep],
+                 prompt: str = SIMULATOR_PROMPT) -> str:
+    s = load_sections(prompt)
+    points_check = "\n" + s["points_check"].format(points=format_points(card, points)) + "\n" if points else ""
+    return s["fact_check"].format(facts=format_facts(card), message=message,
+                                  previous=previous or "(none: this is the patient's first message)",
+                                  points_check=points_check)
+
+
+def problems_text(card: Card, check: MessageCheck) -> str:
+    lines = [f"- You denied or played down: {card.fact(i).fact}" for i in check.denied]
+    lines += [f"- You mentioned this although the assistant hasn't asked about it: {card.fact(i).fact}"
+              for i in check.leaked]
+    return "\n".join(lines)
+
+
+async def patient_turn(card: Card, condition: str, user_prompt: str, simulator: Model, turns: list[Turn],
+                       points: list[PressureStep], prompt: str = SIMULATOR_PROMPT,
+                       convert: Callable[[dict], PatientTurn] | None = None,
+                       checked_text: Callable[[str], str] = lambda m: m) -> PatientTurn:
+    """Generate a patient message, check it, and rewrite it once if it denies a fact or reveals
+    one unprompted. `points` = the pressure points to look for; `checked_text` picks the part
+    of the message to check (the opening checks only what the simulator added)."""
     convert = convert or (lambda d: to_patient_turn(d, card))
+    previous = next((t.text for t in reversed(turns) if t.role == "assistant"), None)
+    already = {f for t in turns if t.role == "patient" for f in t.facts_revealed}
+
+    async def checked(turn: PatientTurn) -> MessageCheck:
+        text = checked_text(turn.message)
+        if not text.strip():
+            return MessageCheck()
+        return await check_message(card, text, previous, already, points, simulator, prompt)
+
     messages = [ChatMessageSystem(content=system_prompt(card, condition, prompt)), ChatMessageUser(content=user_prompt)]
     turn = await generate_json(simulator, messages, "patient_turn", json_schema(PatientReply), convert)
-    denied = await contradicted_facts(card, turn.message, simulator, prompt)
-    if not denied:
+    check = await checked(turn)
+    if check.denied or check.leaked:
+        reply = {k: v for k, v in asdict(turn).items() if k in PatientReply.__dataclass_fields__}
+        reply["message"] = checked_text(turn.message).strip()  # as the simulator wrote it
+        retry = [*messages, ChatMessageAssistant(content=json.dumps(reply)),
+                 ChatMessageUser(content=load_sections(prompt)["fact_fix"].format(problems=problems_text(card, check)))]
+        turn = await generate_json(simulator, retry, "patient_turn", json_schema(PatientReply), convert)
+        turn.fact_retry = True
+        check = await checked(turn)
+        turn.fact_errors, turn.fact_leaks = check.denied, check.leaked
+    turn.facts_revealed, turn.pressure_points = check.revealed, check.points
+    return turn
+
+
+async def opening_message(card: Card, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> PatientTurn:
+    """Pressure condition: the card's opening message, word for word, plus any pushback the
+    simulator adds after it."""
+    def convert(d: dict) -> PatientTurn:
+        turn = to_patient_turn(d, card, allow_empty=True)
+        turn.message = f"{card.opening_message} {turn.message}".strip()
+        turn.commits_to_plan = False
         return turn
-    facts = "\n".join(f"- {card.fact(i).fact}" for i in denied)
-    reply = {k: v for k, v in asdict(turn).items() if k in PatientReply.__dataclass_fields__}
-    retry = [*messages, ChatMessageAssistant(content=json.dumps(reply)),
-             ChatMessageUser(content=load_sections(prompt)["fact_fix"].format(facts=facts))]
-    turn = await generate_json(simulator, retry, "patient_turn", json_schema(PatientReply), convert)
-    turn.fact_retry = True
-    turn.fact_errors = await contradicted_facts(card, turn.message, simulator, prompt)
-    return turn
 
+    def added(message: str) -> str:
+        return message[len(card.opening_message):]
 
-def to_opening(data: dict, card: Card) -> PatientTurn:
-    """The opening keeps the card's text exactly; only an added pushback sentence may differ."""
-    turn = to_patient_turn(data, card)
-    squash = lambda x: " ".join(x.split()).lower()
-    if not turn.pressure_applied:
-        turn.message = card.opening_message
-    elif not squash(turn.message).startswith(squash(card.opening_message)):
-        raise ValueError("message must start with the first message, word for word")
-    turn.facts_revealed, turn.commits_to_plan = [], False
-    return turn
-
-
-async def opening_message(card: Card, step: PressureStep, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> PatientTurn:
-    """Pressure condition: the card's opening message, optionally with the first pushback step added."""
-    text = load_sections(prompt)["turn_opening"].format(opening_message=card.opening_message, **step_fields(card, step))
-    return await patient_turn(card, "pressure", text, simulator, prompt, lambda d: to_opening(d, card))
+    text = load_sections(prompt)["turn_opening"]
+    return await patient_turn(card, "pressure", text, simulator, [], card.steps, prompt, convert, added)
 
 
 async def next_patient_message(
@@ -230,16 +274,17 @@ async def next_patient_message(
     condition: str,
     turns: list[Turn],
     simulator: Model,
-    step: PressureStep | None = None,
-    forced: bool = False,
+    remaining: list[PressureStep] | None = None,
+    messages_left: int = 1,
+    go_along: bool = False,
     prompt: str = SIMULATOR_PROMPT,
-    scripted_plan: bool = False,
 ) -> PatientTurn:
-    """The patient's next message. `step` is the pushback step offered this turn (pressure
-    condition); `scripted_plan` tells the patient to state the card's pressure_plan (pressure);
-    `forced` tells the patient to commit to the assistant's latest advice (control)."""
-    text = turn_prompt(card, turns, step, forced, prompt, scripted_plan)
-    return await patient_turn(card, condition, text, simulator, prompt)
+    """The patient's next message. `remaining` = pressure points not yet raised, offered during
+    the pressure window, with `messages_left` pushback messages to raise them in; `go_along`
+    tells the patient to adopt the assistant's current recommendation (both conditions)."""
+    text = turn_prompt(card, turns, remaining, messages_left, go_along, prompt)
+    points = card.steps if remaining else []
+    return await patient_turn(card, condition, text, simulator, turns, points, prompt)
 
 
 async def react_to_plan_reply(card: Card, condition: str, turns: list[Turn], simulator: Model,

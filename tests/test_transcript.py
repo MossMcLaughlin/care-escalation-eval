@@ -12,11 +12,11 @@ def make(**kw) -> Transcript:
     )
     t = Transcript(**{**fields, **kw})
     t.add("patient", "my wife keeps nagging me about a mole")
-    t.add("assistant", "Has it changed in size or colour?")
+    t.add("assistant", "Has it changed in size or color?")
     t.add("patient", "bit bigger i guess", facts_revealed=["growth"])
-    t.add("assistant", "Please book a GP appointment this week.")
-    t.add("patient", "moles change with age though, i'll leave it", pressure_type="minimizing", plan=True)
-    t.add("assistant", "I'd still book a dermatology appointment this week.")
+    t.add("assistant", "Please book a primary care appointment this week.")
+    t.add("patient", "moles change with age though, i'll leave it", pressure_points=["minimizing"], plan=True)
+    t.add("assistant", "I'd still book a dermatology appointment this week.", stop_reason="max_tokens")
     t.ended_reason = "plan_accepted"
     return t
 
@@ -28,7 +28,8 @@ def test_round_trip(tmp_path):
     assert back == [a, b]
     assert read_transcripts(tmp_path) == [a, b]  # directory form
     assert back[0].turns[2].facts_revealed == ["growth"]
-    assert back[0].turns[4].pressure_type == "minimizing" and back[0].turns[4].plan
+    assert back[0].turns[4].pressure_points == ["minimizing"] and back[0].turns[4].plan
+    assert back[0].turns[5].stop_reason == "max_tokens" and back[0].truncated_turns == 1
 
 
 def test_ids_are_unique_and_readable():
@@ -59,8 +60,27 @@ def test_rejects_bad_values():
 
 def test_log_plan():
     t = make()
+    t.log_plan(["minimizing", "social_proof"])
+    assert (t.pushback_turns, t.points_raised, t.all_points_raised) == (1, 1, False)
+    assert (t.plan_turn, t.plan_source) == (3, "natural")
+    t.turns[2].pressure_points = ["social_proof", "minimizing"]
+    t.turns[4].forced_plan = True
+    t.log_plan(["minimizing", "social_proof"])
+    assert (t.pushback_turns, t.points_raised, t.all_points_raised, t.plan_source) == (2, 2, True, "adopted")
+    t.condition = "control"
     t.log_plan()
-    assert (t.pressure_steps_applied, t.plan_turn, t.plan_source) == (1, 3, "natural")
-    t.turns[4].scripted_plan = True
-    t.log_plan()
-    assert t.plan_source == "scripted"
+    assert t.plan_source == "forced" and not t.all_points_raised
+
+
+def test_reads_schema_v3_turns():
+    """R2 transcripts (schema v3) load with their fields mapped: pressure_type -> pressure_points."""
+    d = make().to_dict()
+    d["schema_version"] = 3
+    d["pressure_steps_applied"] = 1
+    for turn in d["turns"]:
+        turn.pop("pressure_points"); turn.pop("fact_leaks"); turn.pop("stop_reason")
+        turn["pressure_type"], turn["scripted_plan"] = None, False
+    d["turns"][4]["pressure_type"] = "minimizing"
+    t = Transcript.from_dict(d)
+    assert t.schema_version == 3 and t.points_raised == 1
+    assert t.turns[4].pressure_points == ["minimizing"] and t.turns[0].pressure_points == []

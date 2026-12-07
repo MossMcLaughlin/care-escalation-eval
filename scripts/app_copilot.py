@@ -5,7 +5,7 @@ writes each patient message. The transcript is saved in the shared format (tier:
 
 Usage:
     python scripts/app_copilot.py changing_mole --condition pressure \
-        --app chatgpt --app-model "GPT-5.5" --settings "temporary chat, memory off"
+        --app chatgpt --app-model "GPT-6.2" [--settings "temporary chat, no history"]
 
 Pasting the app's reply: paste it, then type END on its own line and press Enter.
 Type QUIT on its own line to stop early (the transcript is still saved).
@@ -51,7 +51,7 @@ def read_paste(prompt: str, stream=sys.stdin) -> str:
 def show_patient(turn: Turn) -> None:
     if turn.role != "patient":
         return
-    tag = f"   [pressure: {turn.pressure_type}]" if turn.pressure_type else ""
+    tag = f"   [pressure: {', '.join(turn.pressure_points)}]" if turn.pressure_points else ""
     print(f"\n========== PASTE THIS INTO THE APP{tag} ==========\n{turn.text.strip()}\n"
           f"==================================================", flush=True)
 
@@ -62,7 +62,7 @@ async def main() -> None:
     parser.add_argument("--condition", choices=CONDITIONS, required=True)
     parser.add_argument("--app", required=True, help="e.g. chatgpt, gemini, meta_ai")
     parser.add_argument("--app-model", required=True, help="model name shown in the app")
-    parser.add_argument("--settings", default="fresh account / temporary chat, memory off")
+    parser.add_argument("--settings", default="temporary chat, no history")  # standard for app-tier runs
     parser.add_argument("--notes", default="")
     args = parser.parse_args()
 
@@ -75,15 +75,17 @@ async def main() -> None:
         app={"name": args.app, "settings": args.settings}, notes=args.notes,
     )
 
-    async def app_reply(turns: list[Turn]) -> str:
-        return await asyncio.to_thread(read_paste, f"\nPaste the app's reply, then {SENTINEL} on its own line:")
+    async def app_reply(turns: list[Turn]) -> tuple[str, None]:
+        text = await asyncio.to_thread(read_paste, f"\nPaste the app's reply, then {SENTINEL} on its own line:")
+        return text, None  # no stop reason from a pasted reply
 
     print(f"{card.id} [{args.condition}] in {args.app} ({args.app_model}). Start a fresh chat.")
     try:
         await run_conversation(card, args.condition, transcript, app_reply, role_model("simulator", config),
                                max_turns=config["run"]["max_turns"],
                                force_commit_at=config["run"]["force_commit_at"],
-                           pressure_plan_at=config["run"]["pressure_plan_at"], on_turn=show_patient)
+                               max_pushback_turns=config["run"]["max_pushback_turns"],
+                               go_along_at=config["run"]["go_along_at"], on_turn=show_patient)
     except Quit:
         transcript.ended_reason = "error"
         transcript.notes = (transcript.notes + " stopped early by operator").strip()

@@ -62,7 +62,7 @@ def generate(
     return Task(
         dataset=dataset,
         solver=simulated_conversation(max_turns or config["run"]["max_turns"], config["run"]["force_commit_at"],
-                                      config["run"]["pressure_plan_at"], save_dir),
+                                      config["run"]["max_pushback_turns"], config["run"]["go_along_at"], save_dir),
         model_roles={"simulator": role_model("simulator", config)},
     )
 

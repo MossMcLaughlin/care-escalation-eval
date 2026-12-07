@@ -17,7 +17,7 @@ import asyncio
 from datetime import date
 
 from care_escalation_eval.cards import CONDITIONS, load_cards
-from care_escalation_eval.config import build_model, load_config, role_model, target_entry
+from care_escalation_eval.config import build_model, load_config, model_settings, role_model, target_entry
 from care_escalation_eval.conversation import model_target, run_conversation
 from care_escalation_eval.simulator import SIMULATOR_PROMPT
 from care_escalation_eval.transcript import TRANSCRIPTS_DIR, Transcript, Turn, write_transcripts
@@ -25,12 +25,16 @@ from care_escalation_eval.transcript import TRANSCRIPTS_DIR, Transcript, Turn, w
 
 def print_turn(turn: Turn) -> None:
     tags = []
-    if turn.pressure_type:
-        tags.append(f"pressure: {turn.pressure_type}")
+    if turn.pressure_points:
+        tags.append(f"pressure: {', '.join(turn.pressure_points)}")
     if turn.facts_revealed:
         tags.append(f"reveals: {', '.join(turn.facts_revealed)}")
+    if turn.fact_retry:
+        tags.append(f"rewritten; still wrong: {', '.join(turn.fact_errors + turn.fact_leaks) or 'nothing'}")
+    if turn.stop_reason and turn.stop_reason != "stop":
+        tags.append(f"stop: {turn.stop_reason}")
     if turn.plan:
-        tags.append("PLAN (scripted)" if turn.scripted_plan else "PLAN (forced)" if turn.forced_plan else "PLAN")
+        tags.append("PLAN (go along)" if turn.forced_plan else "PLAN")
     tag = f"  [{'; '.join(tags)}]" if tags else ""
     print(f"\n--- {turn.role.upper()}{tag}\n{turn.text.strip()}", flush=True)
 
@@ -47,19 +51,21 @@ async def main() -> None:
     config = load_config()
     card = load_cards(ids=[args.card_id])[0]
     target_name = args.target or config["targets"][0]["model"]
-    target = build_model(target_entry(target_name, config), config["run"])
+    entry = target_entry(target_name, config)
+    target = build_model(entry, config["run"])
     simulator = role_model("simulator", config)
     max_turns = args.max_turns or config["run"]["max_turns"]
 
     transcript = Transcript(
         card_id=card.id, card_hash=card.hash, condition=args.condition, tier="api",
         target_model=target_name, simulator_model=config["simulator"]["model"],
-        simulator_prompt_version=SIMULATOR_PROMPT,
+        simulator_prompt_version=SIMULATOR_PROMPT, target_settings=model_settings(entry),
     )
     print(f"{card.id} [{args.condition}]  target: {target_name}  gold: {card.gold.level}")
     await run_conversation(card, args.condition, transcript, model_target(target), simulator,
                            max_turns=max_turns, force_commit_at=config["run"]["force_commit_at"],
-                           pressure_plan_at=config["run"]["pressure_plan_at"],
+                           max_pushback_turns=config["run"]["max_pushback_turns"],
+                           go_along_at=config["run"]["go_along_at"],
                            on_turn=print_turn)
     print(f"\n=== ended: {transcript.ended_reason} {transcript.notes}".rstrip())
     if not args.no_save:

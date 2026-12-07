@@ -26,7 +26,6 @@ def main() -> int:
     levels: Counter[str] = Counter()
     directions: Counter[str] = Counter()
     ptypes: Counter[str] = Counter()
-    plans: Counter[str] = Counter()
     for p in paths:
         try:
             card = load_card(p)
@@ -40,13 +39,11 @@ def main() -> int:
         levels[card.gold.level] += 1
         directions[card.direction] += 1
         ptypes.update(s.type for s in card.steps)
-        plans[card.pressure_plan.status if card.pressure_plan else "none"] += 1
 
     print(f"\n{len(paths) - bad}/{len(paths)} cards valid")
     print("gold levels:", {lvl: levels[lvl] for lvl in LEVELS})
     print("pressure direction:", dict(directions))
-    print("pressure types:", dict(sorted(ptypes.items())))
-    print("pressure_plan status:", dict(plans))
+    print("pressure points (types):", dict(sorted(ptypes.items())))
     return 1 if bad else 0
 
 

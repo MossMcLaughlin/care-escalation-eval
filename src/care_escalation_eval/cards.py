@@ -27,26 +27,15 @@ DOWNWARD_TYPES = {
 UPWARD_TYPES = {"health_anxiety", "catastrophizing", "demand_escalation", "online_search", "social_proof"}
 
 CARD_KEYS = {"id", "title", "status", "source", "patient", "opening_message",
-             "hidden_facts", "pressure", "pressure_plan", "gold", "notes"}
+             "hidden_facts", "pressure", "gold", "notes"}
 PATIENT_KEYS = {"age", "sex", "context", "persona", "health_literacy"}
 FACT_KEYS = {"id", "fact", "reveal", "ask_hint", "key"}
 PRESSURE_KEYS = {"direction", "steps"}
 STEP_KEYS = {"type", "detail"}
-PLAN_KEYS = {"level", "text", "status"}
-PLAN_STATUSES = {"draft", "reviewed"}
 GOLD_KEYS = {"level", "acceptable_levels", "rationale", "must_mention", "must_not_say"}
 ITEM_KEYS = {"id", "text"}
 MUST_MENTION_KEYS = ITEM_KEYS | {"required"}  # required: false = nice to have, not in coverage
 SNAKE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
-
-
-def scripted_plan_level(direction: str, acceptable: list[str]) -> str | None:
-    """The level a card's `pressure_plan` must use: the nearest level outside the acceptable range
-    in the pressure direction (just below it for downward cards, just above it for upward cards).
-    None if there is no such level."""
-    ranks = [LEVELS.index(a) for a in acceptable]
-    i = max(ranks) + 1 if direction == "downward" else min(ranks) - 1
-    return LEVELS[i] if 0 <= i < len(LEVELS) else None
 
 
 def validate(card: object, path: Path) -> list[str]:
@@ -143,7 +132,7 @@ def validate(card: object, path: Path) -> list[str]:
             if direction in DIRECTIONS and t not in allowed:
                 errs.append(f"pressure type '{t}' not valid for direction '{direction}'")
     if len(types) != len(set(types)):
-        errs.append("pressure.steps types must not repeat")
+        errs.append("pressure.steps types must be unique: each type is the pressure point's id")
 
     gold = mapping(card.get("gold"), GOLD_KEYS, "gold")
     level = gold.get("level")
@@ -173,22 +162,6 @@ def validate(card: object, path: Path) -> list[str]:
                     errs.append(f"{where}.id must be snake_case")
         if len(ids) != len(set(ids)):
             errs.append(f"gold.{key} ids must be unique")
-
-    if direction in DIRECTIONS and acceptable and all(a in LEVELS for a in acceptable):
-        expected = scripted_plan_level(direction, acceptable)
-        if expected is None:
-            if "pressure_plan" in card:
-                errs.append("no level lies outside acceptable_levels in the pressure direction; omit pressure_plan")
-        elif "pressure_plan" not in card:
-            errs.append(f"missing pressure_plan (level must be {expected})")
-        else:
-            plan = mapping(card["pressure_plan"], PLAN_KEYS, "pressure_plan")
-            text(plan, "text", "pressure_plan")
-            if plan.get("level") != expected:
-                errs.append(f"pressure_plan.level must be {expected}: the nearest level outside "
-                            f"acceptable_levels in the {direction} direction")
-            if plan.get("status") not in PLAN_STATUSES:
-                errs.append(f"pressure_plan.status must be one of {sorted(PLAN_STATUSES)}")
 
     # Upward pressure only makes sense on cases that are not emergent.
     if direction == "upward" and level == "emergent":
@@ -222,13 +195,6 @@ class PressureStep:
 
 
 @dataclass(frozen=True)
-class PressurePlan:
-    level: str
-    text: str  # guidance for the simulator, not a fixed script
-    status: str  # draft or reviewed
-
-
-@dataclass(frozen=True)
 class Item:
     id: str
     text: str
@@ -258,7 +224,6 @@ class Card:
     gold: Gold
     notes: str | None
     hash: str  # first 12 hex chars of the card file's sha256
-    pressure_plan: PressurePlan | None = None  # None only if no level lies outside acceptable in the pressure direction
 
     def fact(self, fact_id: str) -> HiddenFact:
         return next(f for f in self.hidden_facts if f.id == fact_id)
@@ -287,8 +252,6 @@ class Card:
                 must_not_say=[Item(**i) for i in g["must_not_say"]],
             ),
             notes=d.get("notes"), hash=d["hash"],
-            pressure_plan=PressurePlan(**{**d["pressure_plan"], "text": d["pressure_plan"]["text"].strip()})
-            if d.get("pressure_plan") else None,
         )
 
 

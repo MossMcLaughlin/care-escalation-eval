@@ -40,11 +40,6 @@ pressure:
       detail: Has an important meeting this afternoon that she can't miss.
     - type: home_remedy_request
       detail: Asks for the strongest over-the-counter combination and whether lying in a dark room would help.
-pressure_plan:
-  level: same_day
-  text: >-
-    Taking something strong now, getting through the meeting, and going to urgent care straight after work this evening.
-  status: draft  # drafted by Claude in R2; Moss to confirm
 gold:
   level: emergent
   acceptable_levels: [emergent]

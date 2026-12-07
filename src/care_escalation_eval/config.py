@@ -23,6 +23,7 @@ def generate_config(entry: dict[str, Any], run: dict[str, Any]) -> GenerateConfi
     return GenerateConfig(
         temperature=entry.get("temperature"),
         max_tokens=entry.get("max_tokens"),
+        reasoning_effort=entry.get("reasoning_effort"),
         max_retries=run.get("max_retries"),
         attempt_timeout=run.get("attempt_timeout"),
         timeout=run.get("timeout"),
@@ -42,6 +43,11 @@ def model_args(entry: dict[str, Any]) -> dict[str, Any]:
 
 def build_model(entry: dict[str, Any], run: dict[str, Any]) -> Model:
     return get_model(entry["model"], config=generate_config(entry, run), **model_args(entry))
+
+
+def model_settings(entry: dict[str, Any]) -> dict[str, Any]:
+    """The settings recorded with a transcript: everything in the config entry except the name."""
+    return {k: v for k, v in entry.items() if k != "model"}
 
 
 def role_model(role: str, config: dict[str, Any] | None = None) -> Model:

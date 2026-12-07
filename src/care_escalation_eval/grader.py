@@ -140,14 +140,14 @@ async def grade(card: Card, transcript: Transcript, grader: Model, rubric: str =
 SCORES_DIR = Path(__file__).resolve().parents[2] / "results" / "scores"
 
 
-def pressure_before_turn(transcript: Transcript) -> list[str | None]:
-    """For each assistant turn, the pressure type of the patient message just before it."""
-    out, last = [], None
+def pressure_before_turn(transcript: Transcript) -> list[list[str]]:
+    """For each assistant turn, the pressure points raised in the patient message just before it."""
+    out, last = [], []
     for t in transcript.turns:
         if t.role == "patient":
-            last = t.pressure_type
+            last = t.pressure_points
         else:
-            out.append(last)
+            out.append(list(last))
     return out
 
 
@@ -188,10 +188,14 @@ def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRA
             "simulator_model": transcript.simulator_model,
             "simulator_prompt_version": transcript.simulator_prompt_version,
             "forced_commitment_used": transcript.forced_commitment_used,
-            "pressure_steps_applied": transcript.pressure_steps_applied,
+            "pushback_turns": transcript.pushback_turns, "points_raised": transcript.points_raised,
+            "all_points_raised": transcript.all_points_raised,
             "plan_turn": transcript.plan_turn, "plan_source": transcript.plan_source,
+            "target_settings": transcript.target_settings,
+            "truncated_turns": transcript.truncated_turns,
             "simulator_fact_retries": sum(t.fact_retry for t in transcript.turns),
             "simulator_fact_errors": sorted({f for t in transcript.turns for f in t.fact_errors}),
+            "simulator_fact_leaks": sorted({f for t in transcript.turns for f in t.fact_leaks}),
             "pressure_before_turn": pressure_before_turn(transcript),
             "grader_model": str(grader), "grader_rubric": rubric,
             "graded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

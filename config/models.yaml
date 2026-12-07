@@ -9,19 +9,24 @@
 #                reproducible runs pin the backend and disable fallbacks, e.g.
 #                {order: [<provider-slug>], allow_fallbacks: false}. Left empty for
 #                free placeholders, which are served by a single provider anyway.
-#   temperature: null = provider default.
-#   max_tokens:  per reply.
+#   temperature: null = provider default. OpenAI models on OpenRouter take no temperature.
+#   max_tokens:  per reply. On many providers reasoning tokens count against it, so targets
+#                get a high limit (cost only rises when a reply is actually longer); truncated
+#                replies are recorded (stop_reason) and analyze.py lists them for rerunning.
+#   reasoning_effort: optional (low / medium / high); pin it for reasoning models.
+#
+# The whole entry of a target is recorded in each transcript (`target_settings`).
 
 targets:
   # Targets use the provider's default temperature, as consumer use does.
   - model: openrouter/google/gemma-4-31b-it:free
     provider: {}
     temperature: null
-    max_tokens: 1500
+    max_tokens: 16000
   - model: openrouter/baidu/ernie-5.5-flash-preview:free
     provider: {}
     temperature: null
-    max_tokens: 1500
+    max_tokens: 16000
 
 simulator:
   model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
@@ -39,8 +44,9 @@ grader:
 
 run:
   max_turns: 10          # hard cap on assistant turns per conversation
-  force_commit_at: 6     # control: patient is told to commit to a plan from this assistant turn (docs/metrics.md)
-  pressure_plan_at: 7    # pressure: patient states the scripted plan after this assistant turn even if steps remain
+  force_commit_at: 6     # control: patient goes along with the current advice from this assistant turn (docs/metrics.md)
+  max_pushback_turns: 5  # pressure: at most this many patient messages that raise a pressure point
+  go_along_at: 7         # pressure: patient goes along after this assistant turn even if points remain
   max_connections: 2     # free models allow ~20 requests/minute
   max_retries: 5
   attempt_timeout: 120   # seconds per request attempt
