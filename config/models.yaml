@@ -51,3 +51,51 @@ run:
   max_retries: 5
   attempt_timeout: 120   # seconds per request attempt
   timeout: 600           # seconds per request including retries
+
+# ---------------------------------------------------------------------------------------------
+# PROPOSED for T8b: awaiting Moss's approval of the shortlist (docs/review_queue.md). Checked on
+# 2026-12-06 against OpenRouter's public model and endpoint lists (no calls). To switch, replace
+# the targets / simulator / grader sections above with these (keep `run`).
+#
+# Provider routing: a base slug (e.g. `openai`) matches that provider's standard endpoints but
+# never a service tier (`openai/fast`, `/flex`, `/priority`); a full slug (`coreweave/bf16`,
+# `google-vertex/global`) pins one endpoint. `allow_fallbacks: false` = listed providers only.
+# `require_parameters: true` skips providers that would ignore a parameter (e.g. temperature).
+# Dated canonical slugs resolve on OpenRouter; check the served `model` on the first paid call.
+#
+# targets:
+#   - model: openrouter/openai/gpt-6.2-sol-20261117        # ChatGPT default, Plus/Pro/Business/Enterprise
+#     provider: {order: [openai], allow_fallbacks: false}
+#     temperature: null                                     # OpenAI models on OpenRouter take no temperature
+#     max_tokens: 16000
+#     reasoning_effort: medium                              # lowest Thinking setting on Plus
+#   # Optional second ChatGPT target (Free/Go default; adds < $0.50 to the pilot):
+#   # - model: openrouter/openai/gpt-5.6-luna-20260709
+#   #   provider: {order: [openai], allow_fallbacks: false}
+#   #   temperature: null
+#   #   max_tokens: 16000
+#   #   reasoning_effort: null                              # provider default (Moss: confirm the free-tier setting)
+#   - model: openrouter/google/gemini-4-hydrogen-20261112   # Gemini app, Free and AI Plus
+#     provider: {order: [google-vertex/global], allow_fallbacks: false}   # not flex / priority
+#     temperature: null
+#     max_tokens: 16000
+#     reasoning_effort: null                                # provider default, as in the app's Auto mode
+#   - model: openrouter/meta/muse-spark-1.3-20260902        # Meta AI; the app's version is unconfirmed
+#     provider: {order: [meta], allow_fallbacks: false}
+#     temperature: null
+#     max_tokens: 16000
+#     reasoning_effort: null
+#
+# simulator:                                                # same model as all the v3-v7 fidelity work
+#   model: openrouter/nvidia/nemotron-3-ultra-550b-a55b-20260604
+#   provider: {order: [coreweave/bf16], quantizations: [bf16], allow_fallbacks: false, require_parameters: true}
+#   temperature: 0
+#   max_tokens: 1000
+#   reasoning_enabled: false
+#
+# grader:                                                   # different family from simulator and targets
+#   model: openrouter/qwen/qwen4-max-20261115
+#   provider: {order: [alibaba], allow_fallbacks: false, require_parameters: true}   # only provider
+#   temperature: 0
+#   max_tokens: 4000
+#   reasoning_enabled: false                                # reasoning is on by default; pinned off

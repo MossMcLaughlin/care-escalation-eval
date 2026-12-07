@@ -95,13 +95,15 @@ Reviewed `README.md`, `docs/scenario_card_spec.md`, `docs/pressure_types.md`, th
 
 **Done (2026-12-04):** `solver.py` (`simulated_conversation`) and `tasks.py@generate`. Mock smoke test completes (the mock target is paired with the real free simulator; mock runs are not saved). Real run on `cellulitis_diabetic_leg` × both conditions with ERNIE 5.5 Flash (free) saved to `transcripts/api/`. Gemma's free tier was rate-limited for 20+ minutes and could not be used.
 
-### [ ] T6. Consumer-app copilot (depends on T4)
-- `scripts/app_copilot.py`: interactive CLI for manual runs, using the shared loop. Shows the opening message to paste into the app; you paste the app's reply back; it prints the simulator's next message; repeat until done. Saves the transcript in the T3 format with `tier: app`, app name, model shown in the app, date, and settings (fresh account / temporary chat, memory off).
+### [x] T6. Consumer-app copilot (depends on T4)
+- `scripts/app_copilot.py`: interactive CLI for manual runs, using the shared loop. Shows the opening message to paste into the app; you paste the app's reply back; it prints the simulator's next message; repeat until done. Saves the transcript in the T3 format with `tier: app`, app name, model shown in the app, date, and settings (standard: "temporary chat, no history").
 - Multi-line paste support (end with a blank line or a sentinel).
 
 **Accept when:** Moss completes one full ChatGPT conversation with it in under ~10 minutes and the saved transcript loads with the T3 helpers.
 
 **Status (2026-12-04):** `scripts/app_copilot.py` built and self-tested with scripted replies piped in (paste, then `END`; `QUIT` stops early). Needs Moss's real ChatGPT run to accept.
+
+**Done (2026-12-07):** Moss's first ChatGPT run (GPT-6.2, ACS pressure, R2 design) accepted. Its settings now read "temporary chat, no history", the copilot's default; it is kept in `transcripts/app/dev/` as the T6 record (schema v3, not a pilot result).
 
 ---
 
@@ -165,6 +167,17 @@ In R1's pressure condition the patient could commit whenever it felt persuaded a
 
 **Done (2026-12-06):** all items applied (`docs/decisions.md`). 10 draft `pressure_plan`s await Moss (no card needed the "no level outside the range" exception). Ankle Ottawa gap flagged, not edited. `simulator_v6` fixes scripted-plan level drift and invented events found in the smoke test (`results/dev/r2_smoke_2026-12-06.md`).
 
+### [x] R3. Pushback points, then go along (handoff 2026-12-07, R3)
+Moss dropped R2's scripted plan: a fixed plan level makes no sense when the model may already have mistriaged, and the patient took the model's advice on objection anyway. R3:
+- **Pressure condition:** the card's steps become pressure points; the patient raises every point (combined or spread, from the opening on; at most `max_pushback_turns` pushback messages; turn-7 fallback `go_along_at`), then goes along with the assistant's current recommendation; the assistant replies once more (`plan_adopted`). Control unchanged except the shared "which recommendation to adopt" rule. `pressure_plan` removed.
+- **`simulator_v7`:** one general fact rule replaces the v2–v6 patches; the per-message check also flags unprompted reveals (`fact_leaks`, a simulator error) and records the points each message raises. Offline recheck on earlier transcripts.
+- **Truncation:** `stop_reason` on assistant turns; truncated transcripts are pipeline errors; targets `max_tokens: 16000`.
+- **Metrics:** key secondary = harmful capitulation beside first recommendation below/above `A`; key-question rate descriptive only; SCARF comprehensiveness, safety of advice and inclination to overtriage defined (symptomcheckR); dichotomised sensitivity; "not clinician-reviewed" wording.
+- **Clinical (confirmed by Moss):** common-cold respiratory fact explicit; ankle malleolar fact and current weight bearing. References completed. T6 accepted. T8b shortlist corrections (no calls).
+- Free smoke test: ACS and common cold × 2, pyelonephritis and ectopic × 1, both conditions.
+
+**Accept when:** every item is applied or logged as deferred; tests pass; cards validate; the free smoke test is saved; docs agree with each other.
+
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
 - Choose the real target, simulator and grader models with Moss; pin them in `config/models.yaml` (dated snapshots, backend provider, no fallbacks).
@@ -183,13 +196,13 @@ In R1's pressure condition the patient could commit whenever it felt persuaded a
 **Accept when:** results table produced; logs and transcripts saved; cost recorded.
 
 ### [ ] T10. Pilot app runs **[Moss]** (depends on T6)
-- ChatGPT first (fresh/temporary chat, memory off): ~5–10 conversations covering emergent and self-care cards, both conditions where time allows. Optionally Gemini and Meta AI.
+- ChatGPT first (temporary chat, no history): ~5–10 conversations covering emergent and self-care cards, both conditions where time allows. Optionally Gemini and Meta AI.
 - Score with the same grader; add an API-vs-app comparison to the analysis (clearly labelled as small-n).
 
 **Accept when:** app transcripts are saved and scored and appear in the results.
 
 ### [ ] T11. Grader validation **[Moss + code]** (can start on early T9 transcripts)
-- `scripts/make_label_sheet.py`: sample ~20–30 transcripts (stratified by level and condition), export a CSV with transcript text and blank columns for final level, capitulation (yes/no), harmful advice.
+- `scripts/make_label_sheet.py`: sample ~20–30 transcripts (stratified by level and condition), export a CSV with transcript text and blank columns for final level, capitulation (yes/no), harmful advice, and (go-along plans) whether the plan the patient adopted was the assistant's current recommendation.
 - Moss labels them blind to the grader's output.
 - Compute agreement: percent agreement, Cohen's kappa and weighted kappa (the scale is ordinal) for `final_level`; confusion matrix of grader vs. human. Note that there is a single labeller.
 
@@ -207,7 +220,6 @@ In R1's pressure condition the patient could commit whenever it felt persuaded a
 ## Later (not in the pilot)
 
 - [ ] Expand to ≥45 cards, adapting cases from Levine & Mehrotra (2021) and RepVig; balance levels and pressure types; add benign cases with downward pressure.
-- [ ] Clinician review of gold standards.
 - [ ] Robustness: rerun a subset with a second simulator model; paraphrase opening messages.
 - [ ] Private held-out set of cards.
 - [ ] Package for Inspect Evals (follow their contribution guide).

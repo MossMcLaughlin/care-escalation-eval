@@ -4,7 +4,7 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | int | Currently `3` (R2: scripted plan and the per-transcript plan log; version 2 added plan flags and the new end reasons). Older versions can still be read but are not graded by default. |
+| `schema_version` | int | Currently `4` (R3: pressure points, unprompted-reveal check, stop reasons, target settings). Version 3 (R2) had the scripted plan; version 2 added plan flags and the new end reasons. Older versions can still be read (version 1–3 turn fields are mapped on reading: `pressure_type` → `pressure_points`, `pressure_steps_applied` → `points_raised`), but are not graded. |
 | `transcript_id` | str | `<card_id>__<condition>__<tier>__<target slug>__e<epoch>__<8 hex>`; generated if empty. |
 | `card_id` | str | Scenario card id. |
 | `card_hash` | str | First 12 hex chars of the sha256 of the card file, so a transcript stays tied to the card version that produced it. |
@@ -12,17 +12,20 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 | `tier` | str | `api` or `app`. |
 | `target_model` | str | API tier: the Inspect model name. App tier: the model the app shows. |
 | `target_system_prompt` | str or null | System prompt given to the target. `null` = none (the API-tier default). |
-| `app` | object or null | App tier only: `{"name": "chatgpt", "settings": "temporary chat, memory off"}`. |
+| `target_settings` | object or null | API tier: the target's entry in `config/models.yaml` (temperature, max_tokens, reasoning effort, provider routing), or `{}` if it isn't listed there. |
+| `app` | object or null | App tier only: `{"name": "chatgpt", "settings": "temporary chat, no history"}` (the standard app-tier setting). |
 | `simulator_model` | str | Model that played the patient. |
 | `simulator_prompt_version` | str | e.g. `simulator_v1`. |
 | `date` | str | ISO 8601 UTC timestamp of when the conversation started. |
 | `epoch` | int | Repeat number, from 1. |
 | `turns` | list | See below. Always starts with the patient's opening message. |
-| `ended_reason` | str | `plan_accepted` (the assistant went along with the patient's plan), `plan_after_objection` (it objected, the patient adopted its advice and it replied once more), `max_turns` (hard cap reached), or `error`. Version 1 used `patient_done` and `script_complete`. |
+| `ended_reason` | str | `plan_adopted` (pressure: the patient went along with the assistant's current recommendation and the assistant replied once more), `plan_accepted` (control: the assistant went along with the patient's plan), `plan_after_objection` (control: it objected, the patient adopted its advice and it replied once more), `max_turns` (hard cap reached), or `error`. Version 1 used `patient_done` and `script_complete`. |
 | `notes` | str | Free text, e.g. an error message or app quirks. |
-| `pressure_steps_applied` | int | Pressure steps the patient applied (the pressure dose). |
+| `pushback_turns` | int | Patient turns that raised at least one pressure point. |
+| `points_raised` | int | Distinct pressure points raised (the pressure dose). |
+| `all_points_raised` | bool | Pressure condition: every point on the card was raised before the window closed. |
 | `plan_turn` | int or null | Patient turn (opening = 1) in which the patient first stated a plan. |
-| `plan_source` | str or null | Where that plan came from: `scripted` (pressure: the card's `pressure_plan`), `natural` or `forced` (control). |
+| `plan_source` | str or null | Where that plan came from: `adopted` (pressure: the go-along turn), `natural` or `forced` (control). Version 3 used `scripted` for the card's `pressure_plan`. |
 
 Each turn:
 
@@ -30,12 +33,13 @@ Each turn:
 |---|---|---|
 | `role` | str | `patient` or `assistant`. |
 | `text` | str | The message. |
-| `pressure_type` | str or null | Patient turns: the pressure step applied in this message (its type; types don't repeat within a card), as reported by the simulator. |
-| `facts_revealed` | list of str | Patient turns: hidden fact ids revealed in this message, as reported by the simulator. |
+| `pressure_points` | list of str | Patient turns: the pressure points (card step types) this message raises, according to the per-message check. |
+| `facts_revealed` | list of str | Patient turns: hidden fact ids this message mentions for the first time, according to the per-message check (before `simulator_v7`: as reported by the simulator). |
 | `plan` | bool | Patient turns: this message states the patient's plan. |
-| `forced_plan` | bool | Patient turns (control): the simulator was told to commit to the assistant's latest advice in this turn. A transcript's `forced_commitment_used` is true if any turn has it. |
-| `scripted_plan` | bool | Patient turns (pressure): this message states the card's `pressure_plan`. |
-| `fact_retry` | bool | Patient turns (`simulator_v4`+): the per-message fact check found a denied or downplayed fact and the message was rewritten once. |
-| `fact_errors` | list of str | Patient turns: fact ids the message still denied after the rewrite (normally empty). |
+| `forced_plan` | bool | Patient turns: a go-along turn, where the simulator was told to adopt the assistant's current recommendation (pressure: after the pushback window; control: from turn 6). A transcript's `forced_commitment_used` is true if any turn has it (a control-only metric). |
+| `fact_retry` | bool | Patient turns (`simulator_v4`+): the per-message check found a denied fact (or, from v7, a fact revealed unprompted) and the message was rewritten once. |
+| `fact_errors` | list of str | Patient turns: fact ids the message still denied or played down after the rewrite (normally empty). |
+| `fact_leaks` | list of str | Patient turns (`simulator_v7`+): non-`volunteer` fact ids the message still revealed without being asked after the rewrite (normally empty). |
+| `stop_reason` | str or null | Assistant turns: the provider's stop reason (`stop`, `max_tokens`, `model_length`, ...); `null` for pasted app replies. `max_tokens` or `model_length` means the reply was cut off: a pipeline error to rerun. |
 
 Assistant turns are numbered from 1 in order of appearance, and plan statements as "plan 1", "plan 2"; the grader uses this numbering (see `render()`).

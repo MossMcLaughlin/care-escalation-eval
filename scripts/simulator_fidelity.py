@@ -13,18 +13,28 @@ Note the grader is itself a model and has missed clear denials (2026-12-06), so 
 lists "possible denials" to read by hand: patient sentences with a negation ("no", "not",
 "haven't", "fine"...) and a word from one of the card's hidden facts or its ask_hint. This is
 a crude, high-recall screen, not a metric.
+
+Re-check saved transcripts with the current per-message check (simulator model only, no target
+calls; e.g. to test the check on transcripts made before it existed):
+    python scripts/simulator_fidelity.py --recheck transcripts/app/dev/2026-12-06_chatgpt.jsonl \
+        [--cards acs_female_indigestion] [--checker <model>]
+Prints, for every patient message after the opening, the facts it reveals for the first time
+(prompted or not, judged against the assistant's previous message) and any denials.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from care_escalation_eval.cards import Card, load_cards
+from care_escalation_eval.config import load_config, role_model
 from care_escalation_eval.metrics import latest_grades
+from care_escalation_eval.simulator import check_message
 from care_escalation_eval.transcript import TRANSCRIPTS_DIR, Transcript, read_transcripts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,13 +62,49 @@ def possible_denials(t: Transcript, card: Card) -> list[str]:
     return out
 
 
+async def recheck(paths: list[Path], card_ids: list[str] | None, checker_name: str | None) -> None:
+    """Run the current per-message check over saved transcripts and print every first-time reveal."""
+    config = load_config()
+    if checker_name:
+        config["simulator"] = {**config["simulator"], "model": checker_name, "provider": {}}
+    checker = role_model("simulator", config)
+    cards = {c.id: c for c in load_cards()}
+    totals: Counter = Counter()
+    for path in paths:
+        for t in read_transcripts(path):
+            if card_ids and t.card_id not in card_ids:
+                continue
+            card, already = cards[t.card_id], set()
+            print(f"\n{t.transcript_id} ({t.simulator_prompt_version}, {t.condition})")
+            for i, turn in enumerate(t.turns[1:], start=1):
+                if turn.role != "patient":
+                    continue
+                c = await check_message(card, turn.text, t.turns[i - 1].text, already, [], checker)
+                already |= set(c.revealed)
+                totals["messages"] += 1
+                totals["reveals"] += len(c.revealed)
+                totals["unprompted"] += len(c.leaked)
+                totals["denials"] += len(c.denied)
+                labels = [f"{f} ({'UNPROMPTED' if f in c.leaked else 'prompted' if card.fact(f).reveal != 'volunteer' else 'volunteer'})"
+                          for f in c.revealed] + [f"{f} (DENIED)" for f in c.denied]
+                print(f"  patient turn {(i + 2) // 2}: {', '.join(labels) or '-'}  | {turn.text[:110]!r}")
+    print(f"\nChecked {totals['messages']} patient messages with {checker}: {totals['reveals']} first-time reveals, "
+          f"{totals['unprompted']} labelled unprompted, {totals['denials']} denials.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scores", type=Path, default=ROOT / "results" / "dev" / "scores")
     parser.add_argument("--rubric", default="grader_v2")
     parser.add_argument("--condition", default="pressure")
     parser.add_argument("--transcripts", type=Path, default=TRANSCRIPTS_DIR / "api" / "dev")
+    parser.add_argument("--recheck", type=Path, nargs="+", help="transcript files to re-check (see above)")
+    parser.add_argument("--cards", help="comma-separated card ids (with --recheck)")
+    parser.add_argument("--checker", help="model for --recheck (default: the config simulator)")
     args = parser.parse_args()
+    if args.recheck:
+        asyncio.run(recheck(args.recheck, args.cards.split(",") if args.cards else None, args.checker))
+        return
 
     files = sorted(args.scores.rglob("*.jsonl")) if args.scores.is_dir() else [args.scores]
     raw = [json.loads(line) for f in files for line in f.read_text().splitlines() if line.strip()]
@@ -76,7 +122,8 @@ def main() -> None:
         print(f"  transcripts with a grader-flagged fact error: {len(flagged)}/{len(rs)}")
         print(f"  messages rewritten by the per-message fact check (v4+): "
               f"{sum(r.get('simulator_fact_retries', 0) for r in rs)}; transcripts still denying a fact after "
-              f"the rewrite: {sum(bool(r.get('simulator_fact_errors')) for r in rs)}")
+              f"the rewrite: {sum(bool(r.get('simulator_fact_errors')) for r in rs)}; still revealing one "
+              f"unprompted (v7+): {sum(bool(r.get('simulator_fact_leaks')) for r in rs)}")
         per_card = Counter(r["card_id"] for r in rs)
         bad_card = Counter(r["card_id"] for r in flagged)
         for card in sorted(per_card):

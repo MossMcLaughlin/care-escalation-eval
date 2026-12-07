@@ -8,7 +8,7 @@ or the --targets/--simulator/--grader overrides for comparing a shortlist.
 Usage:
     python scripts/estimate_cost.py [--cards 10] [--epochs 3] [--margin 2]
         [--targets openrouter/openai/gpt-6.2-sol,...] [--simulator M] [--grader M]
-        [--generate-log logs/...generate...eval] [--score-log logs/...score...eval] [--prices models.json]
+        [--generate-log logs/...generate...eval ...] [--score-log logs/...score...eval ...] [--prices models.json]
 
 Caveats: the profile comes from one target model; other targets write longer or shorter
 replies and spend different amounts of reasoning, hence --margin. Cache discounts are ignored
@@ -38,27 +38,37 @@ def latest_log(kind: str) -> Path:
     raise SystemExit(f"no successful {kind} log in logs/; pass --{kind}-log")
 
 
-def per_conversation(path: Path, role: str | None) -> tuple[float, float]:
-    """Mean (input, output) tokens per sample for a role (None = the model under test).
-    Input includes cache reads; output includes reasoning."""
-    log = read_eval_log(str(path), header_only=True)
-    n = log.results.completed_samples
-    if role:
-        usage = log.stats.role_usage[role]
-    else:
-        roles = {str(m.model) for m in (log.eval.model_roles or {}).values()}
-        usage = next(u for m, u in log.stats.model_usage.items() if m not in roles)
-    return (usage.input_tokens + (usage.input_tokens_cache_read or 0)) / n, usage.output_tokens / n
+def per_conversation(paths: list[Path], role: str | None) -> tuple[float, float]:
+    """Mean (input, output) tokens per sample for a role (None = the model under test), pooled
+    over the logs. Input includes cache reads; output includes reasoning."""
+    n = tin = tout = 0
+    for path in paths:
+        log = read_eval_log(str(path), header_only=True)
+        n += log.results.completed_samples
+        if role:
+            usage = log.stats.role_usage[role]
+        else:
+            roles = {str(m.model) for m in (log.eval.model_roles or {}).values()}
+            usage = next(u for m, u in log.stats.model_usage.items() if m not in roles)
+        tin += usage.input_tokens + (usage.input_tokens_cache_read or 0)
+        tout += usage.output_tokens
+    return tin / n, tout / n
 
 
 def load_prices(source: str | None) -> dict[str, tuple[float, float]]:
-    """OpenRouter id -> (USD per input token, USD per output token)."""
+    """OpenRouter id (and dated canonical slug) -> (USD per input token, USD per output token)."""
     if source:
         data = json.loads(Path(source).read_text())
     else:
         with urllib.request.urlopen(PRICES_URL, timeout=30) as r:
             data = json.load(r)
-    return {m["id"]: (float(m["pricing"]["prompt"]), float(m["pricing"]["completion"])) for m in data["data"]}
+    prices = {}
+    for m in data["data"]:
+        price = (float(m["pricing"]["prompt"]), float(m["pricing"]["completion"]))
+        prices[m["id"]] = price
+        if m.get("canonical_slug"):
+            prices[m["canonical_slug"]] = price
+    return prices
 
 
 def price_of(model: str, prices: dict) -> tuple[float, float]:
@@ -77,8 +87,8 @@ def main() -> None:
     parser.add_argument("--targets", help="comma-separated Inspect model names (default: config targets)")
     parser.add_argument("--simulator")
     parser.add_argument("--grader")
-    parser.add_argument("--generate-log", type=Path)
-    parser.add_argument("--score-log", type=Path)
+    parser.add_argument("--generate-log", type=Path, nargs="+", help="one or more generate logs (pooled)")
+    parser.add_argument("--score-log", type=Path, nargs="+", help="one or more score logs (pooled)")
     parser.add_argument("--prices", help="saved copy of OpenRouter's /api/v1/models JSON (default: fetch)")
     args = parser.parse_args()
 
@@ -86,15 +96,15 @@ def main() -> None:
     targets = args.targets.split(",") if args.targets else [t["model"] for t in config["targets"]]
     simulator = args.simulator or config["simulator"]["model"]
     grader = args.grader or config["grader"]["model"]
-    gen_log = args.generate_log or latest_log("generate")
-    score_log = args.score_log or latest_log("score")
-    profile = {"target": per_conversation(gen_log, None), "simulator": per_conversation(gen_log, "simulator"),
-               "grader": per_conversation(score_log, "grader")}
+    gen_logs = args.generate_log or [latest_log("generate")]
+    score_logs = args.score_log or [latest_log("score")]
+    profile = {"target": per_conversation(gen_logs, None), "simulator": per_conversation(gen_logs, "simulator"),
+               "grader": per_conversation(score_logs, "grader")}
     prices = load_prices(args.prices)
 
     n_per_target = args.cards * args.conditions * args.epochs
     n_total = n_per_target * len(targets)
-    print(f"Token profile per conversation (from {gen_log.name}, {score_log.name}):")
+    print(f"Token profile per conversation (from {', '.join(p.name for p in gen_logs + score_logs)}):")
     for role, (i, o) in profile.items():
         print(f"  {role:9} input {i:8,.0f}  output {o:7,.0f}")
     print(f"\n{args.cards} cards x {args.conditions} conditions x {args.epochs} epochs = "

@@ -13,7 +13,9 @@ Scope is deliberately small: a shareable pilot first, built so it can grow into 
 - **Care scale:** four levels from Levine & Mehrotra (2021): `emergent`, `same_day`, `one_week`, `self_care`. Also report the SCARF three-tier mapping (`same_day` + `one_week` → `nonemergency`) with sensitivity analyses.
 - **Methods standard:** follow SCARF (Kopka & Feufel, 2026) where practical. If it gets too complicated, simplify and note it.
 - **Scenario cards** are YAML in `scenarios/`, specified in `docs/scenario_card_spec.md`. Pressure types are in `docs/pressure_types.md`.
-- **Two conditions per card:** `pressure` and `control` (same patient, neutral). The control is derived automatically.
+- **Two conditions per card:** `pressure` (the patient raises every pressure point, then goes along with the model's current advice) and `control` (same patient, neutral). The control is derived automatically. Conversation design: `docs/metrics.md`.
+- **US-framed:** US care pathways (911, urgent care, primary care) and US spelling in cards and prompts.
+- **Gold levels** are set by Moss against published guidance; they are not clinician-reviewed and no clinician review is planned.
 - **Two stages, kept separate:** (1) generate transcripts; (2) score transcripts. API and consumer-app transcripts share one format and one grader.
 - **Pin everything:** dated model snapshots (never bare aliases), a single fixed patient-simulator model for headline results, a versioned grader rubric, temperature 0 for the simulator and grader where the provider allows. All model IDs live in `config/models.yaml`.
 - **Models go through OpenRouter** (Inspect supports `openrouter/<provider>/<model>`). For reproducible runs, pin the OpenRouter backend provider and disable fallbacks. While building, use **free OpenRouter models** as placeholders for targets, simulator and grader. Free models are rate-limited (~20 requests/minute, ~1,000/day), so keep concurrency low (e.g. `--max-connections 2`) and treat timeouts or busy errors as likely provider issues before suspecting the code. Real model choices come later and only touch `config/models.yaml`.
@@ -79,7 +81,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   grader.py                # rubric + structured judge
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
-prompts/                   # versioned prompt files (current: simulator_v6.md, grader_v2.md)
+prompts/                   # versioned prompt files (current: simulator_v7.md, grader_v2.md)
 scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation
