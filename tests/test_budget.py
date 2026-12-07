@@ -37,6 +37,17 @@ def test_budget_guard_stops_before_the_cap(monkeypatch):
     assert asyncio.run(go2()) == (True, False) and g2.refused == 1
 
 
+def test_budget_guard_counts_in_flight_samples_as_half_done(monkeypatch):
+    """Pilot bug (2026-12-07): with 24 samples in flight and 1 finished, dividing all spend by the
+    finished samples made the estimate 10x too high and refused most of the run."""
+    monkeypatch.setattr(openrouter, "key_usage", lambda: 3.856)
+    g = openrouter.BudgetGuard(max_spend=2.80, per_sample=0.06, start=3.4159, in_flight=24, finished=1)
+    # spent 0.44 over 1 + 12 = 13 sample-equivalents -> 0.034 each; 0.44 + 0.034 * 13 = 0.88 <= 2.80
+    assert asyncio.run(g.allow()) is True
+    g2 = openrouter.BudgetGuard(max_spend=0.85, per_sample=0.06, start=3.4159, in_flight=24, finished=1)
+    assert asyncio.run(g2.allow()) is False  # the projection (0.88, this sample included) passes 0.85
+
+
 def test_done_keys_skip_finished_but_not_errors_or_truncated(tmp_path):
     def t(epoch, ended, stop="stop"):
         x = Transcript(card_id="c", card_hash="h", condition="pressure", tier="api", target_model="m",

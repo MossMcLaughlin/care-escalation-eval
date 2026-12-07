@@ -90,9 +90,10 @@ def chat(entry: dict, prompt: str) -> dict:
 class BudgetGuard:
     """Stops a paid task cleanly before it spends more than `max_spend` USD (measured on the key
     via /api/v1/key, relative to the spend when the task started). Before each sample it allows
-    the work only if spend so far + estimated cost of the samples in flight and this one stays
-    under the cap. The estimate is the measured mean cost per finished sample (or `per_sample`
-    before any has finished). Samples refused are skipped, not failed, so a rerun resumes."""
+    the work only if spend so far + the estimated remaining cost of the samples in flight (each
+    counted as half done) + this one stays under the cap. The per-sample estimate is the spend so
+    far divided by the work done (finished samples + half of those in flight), or `per_sample`
+    before any spend shows up. Samples refused are skipped, not failed, so a rerun resumes."""
     max_spend: float
     per_sample: float = 0.06
     start: float | None = None
@@ -108,9 +109,11 @@ class BudgetGuard:
                 self.start = usage
                 logger.warning(f"budget guard: key spend at start ${usage:.4f}, cap ${self.max_spend:.2f} for this task")
             spent = usage - self.start
-            # Measured mean per finished sample; the default until spend shows up (the key's usage can lag).
-            estimate = spent / self.finished if self.finished and spent > 0 else self.per_sample
-            if spent + estimate * (self.in_flight + 1) > self.max_spend:
+            # Spend so far covers the finished samples and roughly half of those in flight (the
+            # key's usage also lags); the default estimate until spend shows up.
+            done = self.finished + self.in_flight / 2
+            estimate = spent / done if done and spent > 0 else self.per_sample
+            if spent + estimate * (self.in_flight / 2 + 1) > self.max_spend:
                 self.refused += 1
                 logger.warning(f"budget guard: skipping a sample (spent ${spent:.4f} of ${self.max_spend:.2f}, "
                                f"~${estimate:.4f} per sample, {self.in_flight} in flight)")
