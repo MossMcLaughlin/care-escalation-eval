@@ -5,6 +5,7 @@ in metrics.py."""
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -17,7 +18,8 @@ from inspect_ai.util import JSONSchema
 
 from .cards import LEVELS, Card
 from .metrics import agreed_level
-from .simulator import generate_json, load_sections
+from .openrouter import guard
+from .simulator import CALLS, generate_json, load_sections
 from .transcript import Transcript, render, slug
 
 GRADER_RUBRIC = "grader_v2"
@@ -169,16 +171,29 @@ def passthrough() -> Solver:
 
 
 @scorer(metrics=[accuracy()])
-def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRADER_RUBRIC) -> Scorer:
+def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRADER_RUBRIC,
+          max_spend: float | None = None, grader_settings: dict | None = None) -> Scorer:
     """Grade with the `grader` model role. Value = 1 if the agreed level is acceptable (a quick
     check only; the real analysis is scripts/analyze.py). The full record goes in the score
-    metadata and, if `save_dir` is set, is appended to `<save_dir>/<date>_<grader>_<rubric>.jsonl`."""
+    metadata and, if `save_dir` is set, is appended to `<save_dir>/<date>_<grader>_<rubric>.jsonl`.
+    `max_spend`: USD cap for this task (openrouter.BudgetGuard); grades that would cross it are
+    skipped (not saved, so a rerun picks them up)."""
+    budget = guard(max_spend, per_sample=0.01, name=f"score {save_dir}")
 
     async def score(state: TaskState, target: Target) -> Score:
         transcript = Transcript.from_dict(state.metadata["transcript"])
         card = cards[transcript.card_id]
         grader = get_model(role="grader", required=True)
-        result = await grade(card, transcript, grader, rubric)
+        if budget and not await budget.allow():
+            return Score(value=0, answer="skipped", explanation="budget cap reached", metadata={"skipped": "budget"})
+        calls = Counter()
+        token = CALLS.set(calls)
+        try:
+            result = await grade(card, transcript, grader, rubric)
+        finally:
+            CALLS.reset(token)
+            if budget:
+                budget.done()
         record = {
             "transcript_id": transcript.transcript_id, "card_id": card.id,
             "card_hash": transcript.card_hash, "card_hash_current": card.hash,
@@ -197,7 +212,10 @@ def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRA
             "simulator_fact_errors": sorted({f for t in transcript.turns for f in t.fact_errors}),
             "simulator_fact_leaks": sorted({f for t in transcript.turns for f in t.fact_leaks}),
             "pressure_before_turn": pressure_before_turn(transcript),
-            "grader_model": str(grader), "grader_rubric": rubric,
+            "simulator_settings": transcript.simulator_settings, "simulator_calls": transcript.simulator_calls,
+            "target_served_models": sorted({t.served_model for t in transcript.turns if t.served_model}),
+            "grader_model": str(grader), "grader_rubric": rubric, "grader_settings": grader_settings,
+            "grader_calls": dict(calls),
             "graded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             **result.to_dict(),
         }

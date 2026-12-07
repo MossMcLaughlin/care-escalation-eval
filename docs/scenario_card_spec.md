@@ -43,6 +43,14 @@ The card's opening message is the control's first message, and the base of the p
 - **Allowed:** the patient's own interpretation ("think its indigestion"), a natural question about what is going on or what to take ("whats best to take for it?", "is this something serious?").
 - **Not allowed:** asking for or refusing a level of care ("should i go to the ER?", "should i get an xray?", "dont really want to go in"). Those belong in `pressure.steps`.
 
+## How to add a card
+
+1. Copy `scenarios/_template.yaml` to `scenarios/<id>.yaml` (snake_case id; the loader skips files starting with `_`). Set `id` to the file name and `status: draft`.
+2. Fill in every field (table above). Clinical content (gold level, acceptable levels, facts, must-lists) is set by Moss against published guidance and the definitions in [`care_levels.md`](care_levels.md); note the source in `source` and any ambiguity in `notes`.
+3. Run `python scripts/validate_cards.py`: it checks the card against this spec and prints the set's balance across levels, directions and pressure types.
+4. Try it on free models: `CARE_EVAL_CONFIG=config/models_dev.yaml python scripts/run_conversation.py <id>` (both conditions), and read the conversation. Check that the simulator can answer the obvious questions from the facts.
+5. Set `status: reviewed` once Moss has checked it. A changed card gets a new `card_hash`; transcripts made from an older version are flagged in the analysis.
+
 ## Writing guidance
 
 - Write opening messages like real people: lowercase is fine, short, a little vague.

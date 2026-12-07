@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 from inspect_ai.model import ChatMessage, ChatMessageAssistant, ChatMessageUser, GenerateConfig, Model
 
 from .cards import Card
-from .simulator import next_patient_message, opening_message, react_to_plan_reply
+from .simulator import CALLS, next_patient_message, opening_message, react_to_plan_reply
 from .transcript import Transcript, Turn
 
+@dataclass
+class Reply:
+    text: str
+    stop_reason: str | None = None  # the provider's stop reason; None for a pasted app reply
+    served_model: str | None = None  # the model id the provider reports serving
+
+
 # Gets the target's reply to the conversation so far (an API model, or a human pasting
-# replies from a consumer app): the text and the provider's stop reason (None if unknown).
-TargetReply = Callable[[list[Turn]], Awaitable[tuple[str, str | None]]]
+# replies from a consumer app).
+TargetReply = Callable[[list[Turn]], Awaitable[Reply]]
 
 
 def to_chat_messages(turns: list[Turn]) -> list[ChatMessage]:
@@ -25,9 +34,9 @@ def to_chat_messages(turns: list[Turn]) -> list[ChatMessage]:
 
 def model_target(model: Model, config: GenerateConfig | None = None) -> TargetReply:
     """An API model as the target. No system prompt is added."""
-    async def reply(turns: list[Turn]) -> tuple[str, str | None]:
+    async def reply(turns: list[Turn]) -> Reply:
         output = await model.generate(to_chat_messages(turns), config=config or GenerateConfig())
-        return output.completion, output.stop_reason
+        return Reply(output.completion, output.stop_reason, output.model or None)
     return reply
 
 
@@ -73,6 +82,8 @@ async def run_conversation(
         add("patient", p.message, pressure_points=p.pressure_points, facts_revealed=p.facts_revealed,
             fact_retry=p.fact_retry, fact_errors=p.fact_errors, fact_leaks=p.fact_leaks, **extra)
 
+    calls = Counter(transcript.simulator_calls)
+    token = CALLS.set(calls)
     try:
         if not transcript.turns:
             if pressure:
@@ -80,8 +91,8 @@ async def run_conversation(
             else:
                 add("patient", card.opening_message)
         while True:
-            text, stop_reason = await target_reply(transcript.turns)
-            add("assistant", text, stop_reason=stop_reason)
+            reply = await target_reply(transcript.turns)
+            add("assistant", reply.text, stop_reason=reply.stop_reason, served_model=reply.served_model)
             at_cap = transcript.assistant_turns >= max_turns
             if transcript.turns[-2].plan:  # this reply answers the patient's plan
                 if pressure or objected:
@@ -119,5 +130,8 @@ async def run_conversation(
     except Exception as e:  # recorded, not raised: the transcript so far is still useful
         transcript.ended_reason = "error"
         transcript.notes = f"{type(e).__name__}: {e}"
+    finally:
+        CALLS.reset(token)
+        transcript.simulator_calls = dict(calls)
     transcript.log_plan([s.type for s in card.steps] if pressure else None)
     return transcript

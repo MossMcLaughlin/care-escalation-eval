@@ -276,9 +276,14 @@ def load_card(path: Path) -> Card:
     return Card.from_dict(raw)
 
 
+def card_paths(root: Path = SCENARIOS_DIR) -> list[Path]:
+    """Card files in `root`; files starting with "_" (e.g. _template.yaml) are skipped."""
+    return sorted(p for p in Path(root).glob("*.yaml") if not p.name.startswith("_"))
+
+
 def load_cards(root: Path = SCENARIOS_DIR, ids: list[str] | None = None) -> list[Card]:
     """Load every card in `root` (optionally only `ids`), sorted by id."""
-    cards = [load_card(p) for p in sorted(Path(root).glob("*.yaml"))]
+    cards = [load_card(p) for p in card_paths(root)]
     if ids is not None:
         missing = set(ids) - {c.id for c in cards}
         if missing:

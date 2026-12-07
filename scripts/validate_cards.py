@@ -3,7 +3,8 @@
 Usage:
     python scripts/validate_cards.py [scenarios_dir]
 
-Exits non-zero if any card is invalid. Prints a summary of the set's balance.
+Exits non-zero if any card is invalid. Prints a summary of the set's balance. Files starting
+with "_" (scenarios/_template.yaml) are skipped.
 """
 
 from __future__ import annotations
@@ -12,12 +13,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from care_escalation_eval.cards import LEVELS, SCENARIOS_DIR, CardError, load_card
+from care_escalation_eval.cards import LEVELS, SCENARIOS_DIR, CardError, card_paths, load_card
 
 
 def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else SCENARIOS_DIR
-    paths = sorted(root.glob("*.yaml"))
+    paths = card_paths(root)
     if not paths:
         print(f"no cards found in {root}")
         return 1

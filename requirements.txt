@@ -1,6 +1,7 @@
 # Pinned for reproducibility. Install with: pip install -r requirements.txt
 inspect-ai==0.3.295
 openai==3.63.0          # Inspect's OpenRouter provider uses the OpenAI client
+httpx==0.29.0           # OpenRouter's public API (preflight, spend checks); also used by openai
 pyyaml==6.0.4
 python-dotenv==1.2.4
 pytest==9.2.0

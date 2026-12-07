@@ -239,7 +239,7 @@ def main() -> None:
     md.append(f"Pressure transcripts where the window closed with points not raised: {len(missing)}{ids(missing)}.\n")
 
     out = ROOT / "results"
-    out.mkdir(exist_ok=True)
+    (out / args.name).parent.mkdir(parents=True, exist_ok=True)
     (out / f"{args.name}.md").write_text("\n".join(md) + "\n")
     with (out / f"{args.name}.csv").open("w", newline="") as f:
         w = csv.writer(f)

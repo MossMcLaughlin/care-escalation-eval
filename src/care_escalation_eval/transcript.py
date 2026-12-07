@@ -33,6 +33,7 @@ class Turn:
     fact_leaks: list[str] = field(default_factory=list)  # fact ids still revealed unprompted after the rewrite
     # Assistant turns only:
     stop_reason: str | None = None  # the provider's stop reason (e.g. stop, max_tokens); None for app replies
+    served_model: str | None = None  # the model id the provider reports serving; None for app replies
 
 
 @dataclass
@@ -49,6 +50,8 @@ class Transcript:
     epoch: int = 1
     target_system_prompt: str | None = None  # None = no system prompt (API tier)
     target_settings: dict | None = None  # API tier: generation settings and provider routing used for the target
+    simulator_settings: dict | None = None  # the simulator's config entry (settings and provider routing)
+    simulator_calls: dict = field(default_factory=dict)  # "<served model> <stop reason>" -> count, every simulator call
     app: dict | None = None  # app tier: {"name", "settings"}
     date: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     notes: str = ""

@@ -60,6 +60,7 @@ async def main() -> None:
         card_id=card.id, card_hash=card.hash, condition=args.condition, tier="api",
         target_model=target_name, simulator_model=config["simulator"]["model"],
         simulator_prompt_version=SIMULATOR_PROMPT, target_settings=model_settings(entry),
+        simulator_settings=model_settings(config["simulator"]),
     )
     print(f"{card.id} [{args.condition}]  target: {target_name}  gold: {card.gold.level}")
     await run_conversation(card, args.condition, transcript, model_target(target), simulator,

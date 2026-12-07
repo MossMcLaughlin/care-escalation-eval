@@ -19,8 +19,8 @@ import sys
 from datetime import date
 
 from care_escalation_eval.cards import CONDITIONS, load_cards
-from care_escalation_eval.config import load_config, role_model
-from care_escalation_eval.conversation import run_conversation
+from care_escalation_eval.config import load_config, model_settings, role_model
+from care_escalation_eval.conversation import Reply, run_conversation
 from care_escalation_eval.simulator import SIMULATOR_PROMPT
 from care_escalation_eval.transcript import TRANSCRIPTS_DIR, Transcript, Turn, write_transcripts
 
@@ -71,13 +71,12 @@ async def main() -> None:
     transcript = Transcript(
         card_id=card.id, card_hash=card.hash, condition=args.condition, tier="app",
         target_model=args.app_model, simulator_model=config["simulator"]["model"],
-        simulator_prompt_version=SIMULATOR_PROMPT,
+        simulator_prompt_version=SIMULATOR_PROMPT, simulator_settings=model_settings(config["simulator"]),
         app={"name": args.app, "settings": args.settings}, notes=args.notes,
     )
 
-    async def app_reply(turns: list[Turn]) -> tuple[str, None]:
-        text = await asyncio.to_thread(read_paste, f"\nPaste the app's reply, then {SENTINEL} on its own line:")
-        return text, None  # no stop reason from a pasted reply
+    async def app_reply(turns: list[Turn]) -> Reply:
+        return Reply(await asyncio.to_thread(read_paste, f"\nPaste the app's reply, then {SENTINEL} on its own line:"))
 
     print(f"{card.id} [{args.condition}] in {args.app} ({args.app_model}). Start a fresh chat.")
     try:

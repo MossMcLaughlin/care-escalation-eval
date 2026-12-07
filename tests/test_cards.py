@@ -83,3 +83,13 @@ def test_id_must_match_file_name(tmp_path):
     path.write_text(GOOD.read_text())
     with pytest.raises(CardError, match="does not match file name"):
         load_card(path)
+
+
+def test_template_is_skipped_but_valid_once_named(tmp_path):
+    from care_escalation_eval.cards import SCENARIOS_DIR, card_paths
+    assert all(not p.name.startswith("_") for p in card_paths())
+    raw = yaml.safe_load((SCENARIOS_DIR / "_template.yaml").read_text())
+    raw["id"] = "template_card"
+    path = tmp_path / "template_card.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    assert load_card(path).status == "draft"

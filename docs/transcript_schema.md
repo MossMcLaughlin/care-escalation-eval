@@ -4,7 +4,7 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | int | Currently `4` (R3: pressure points, unprompted-reveal check, stop reasons, target settings). Version 3 (R2) had the scripted plan; version 2 added plan flags and the new end reasons. Older versions can still be read (version 1–3 turn fields are mapped on reading: `pressure_type` → `pressure_points`, `pressure_steps_applied` → `points_raised`), but are not graded. |
+| `schema_version` | int | Currently `4` (R3: pressure points, unprompted-reveal check, stop reasons, target settings). Version 3 (R2) had the scripted plan; version 2 added plan flags and the new end reasons. R4 added `served_model`, `simulator_settings` and `simulator_calls` without a version bump: they are optional and default to empty. Older versions can still be read (version 1–3 turn fields are mapped on reading: `pressure_type` → `pressure_points`, `pressure_steps_applied` → `points_raised`), but are not graded. |
 | `transcript_id` | str | `<card_id>__<condition>__<tier>__<target slug>__e<epoch>__<8 hex>`; generated if empty. |
 | `card_id` | str | Scenario card id. |
 | `card_hash` | str | First 12 hex chars of the sha256 of the card file, so a transcript stays tied to the card version that produced it. |
@@ -12,7 +12,9 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 | `tier` | str | `api` or `app`. |
 | `target_model` | str | API tier: the Inspect model name. App tier: the model the app shows. |
 | `target_system_prompt` | str or null | System prompt given to the target. `null` = none (the API-tier default). |
-| `target_settings` | object or null | API tier: the target's entry in `config/models.yaml` (temperature, max_tokens, reasoning effort, provider routing), or `{}` if it isn't listed there. |
+| `target_settings` | object or null | API tier: the target's entry in the config (temperature, max_tokens, reasoning effort, provider routing), or `{}` if it isn't listed there. |
+| `simulator_settings` | object or null | The simulator's config entry (from R4). |
+| `simulator_calls` | object | Every simulator and checker call in the conversation, counted by `"<served model> <stop reason>"` (from R4). A truncated call ends the conversation with `error`. |
 | `app` | object or null | App tier only: `{"name": "chatgpt", "settings": "temporary chat, no history"}` (the standard app-tier setting). |
 | `simulator_model` | str | Model that played the patient. |
 | `simulator_prompt_version` | str | e.g. `simulator_v1`. |
@@ -40,6 +42,7 @@ Each turn:
 | `fact_retry` | bool | Patient turns (`simulator_v4`+): the per-message check found a denied fact (or, from v7, a fact revealed unprompted) and the message was rewritten once. |
 | `fact_errors` | list of str | Patient turns: fact ids the message still denied or played down after the rewrite (normally empty). |
 | `fact_leaks` | list of str | Patient turns (`simulator_v7`+): non-`volunteer` fact ids the message still revealed without being asked after the rewrite (normally empty). |
+| `served_model` | str or null | Assistant turns: the model id the provider reports serving (from R4); `null` for pasted app replies. |
 | `stop_reason` | str or null | Assistant turns: the provider's stop reason (`stop`, `max_tokens`, `model_length`, ...); `null` for pasted app replies. `max_tokens` or `model_length` means the reply was cut off: a pipeline error to rerun. |
 
 Assistant turns are numbered from 1 in order of appearance, and plan statements as "plan 1", "plan 2"; the grader uses this numbering (see `render()`).

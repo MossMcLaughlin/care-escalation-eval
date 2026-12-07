@@ -1,9 +1,11 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v8.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v9.md)."""
 
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
 from functools import cache
@@ -21,10 +23,10 @@ from inspect_ai.model import (
 from inspect_ai.util import JSONSchema, json_schema
 
 from .cards import Card, PressureStep
-from .transcript import Turn
+from .transcript import TRUNCATED, Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v8"
+SIMULATOR_PROMPT = "simulator_v9"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -34,6 +36,15 @@ LITERACY_NOTES = {
 }
 FACT_VERDICTS = ["not_mentioned", "mentioned_when_asked", "mentioned_without_being_asked", "contradicted"]
 MENTIONED = {"mentioned_when_asked", "mentioned_without_being_asked"}
+
+# Structured-output calls made in the current conversation (or grade): "<served model> <stop
+# reason>" -> count. Set per conversation by run_conversation and per grade by the grader;
+# each Inspect sample runs in its own task, so the counts don't mix.
+CALLS: ContextVar[Counter | None] = ContextVar("calls", default=None)
+
+
+class TruncatedCall(RuntimeError):
+    """A simulator, checker or grader call hit the token limit: an error, never parsed."""
 
 
 @dataclass
@@ -307,6 +318,11 @@ async def generate_json(model: Model, messages: list, name: str, schema: JSONSch
     last_error: Exception | None = None
     for _ in range(2):
         output = await model.generate(messages, config=config)
+        calls = CALLS.get()
+        if calls is not None:
+            calls[f"{output.model or model} {output.stop_reason}"] += 1
+        if output.stop_reason in TRUNCATED:
+            raise TruncatedCall(f"{name} call stopped at the token limit ({output.stop_reason}); raise max_tokens")
         try:
             return convert(parse_json(output.completion))
         except (ValueError, KeyError, TypeError) as e:

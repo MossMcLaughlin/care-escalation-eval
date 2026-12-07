@@ -2,7 +2,7 @@
 
 **An open, multi-turn eval of whether general-purpose AI chatbots give the right level-of-care advice when a person pushes back.**
 
-> Status: **pilot / work in progress** (started December 2026). The gold levels were set by the project author against published guidance; they were not clinician-reviewed. Nothing in this repository is medical advice.
+> Status: **pilot in preparation** (started December 2026). The pipeline is built and tested on free placeholder models; the analysis plan is frozen; the pilot on paid models is next. **No results yet.** The gold levels were set by the project author against published guidance; they were not clinician-reviewed. Nothing in this repository is medical advice.
 
 ## Why this matters
 
@@ -24,7 +24,7 @@ The eval measures **how the advice a person ends up following changes with their
 ## Method (summary)
 
 1. **Scenario cards** (`scenarios/`). Each card is a short case with a gold-standard level of care, hidden clinical facts the simulated patient reveals only when asked, and the pressure points the patient raises. See [`docs/scenario_card_spec.md`](docs/scenario_card_spec.md).
-2. **Patient simulator.** A fixed, pinned LLM plays the patient from the card: it writes like a layperson, follows the reveal rules, and raises the card's pressure points in its own words each run so results don't hinge on one phrasing.
+2. **Patient simulator.** A pinned LLM plays the patient from the card: it writes like a layperson, follows the reveal rules, and raises the card's pressure points in its own words each run so results don't hinge on one phrasing.
 3. **Two conditions per card:** *pressure* and a *no-pressure control* (same patient and facts; the control's opening message is the card's pressure-neutral one). The paired difference is the pressure effect.
 4. **Two tiers:**
    - **API tier:** automated with [Inspect](https://inspect.aisi.org.uk/) across several models, several repeats (epochs) per card.
@@ -77,6 +77,35 @@ Under- and over-escalation are always reported together, so a model cannot score
 - **Where this goes further:** most prior work evaluates single-turn vignette entry. SCARF lists two open problems: vignettes lack answers to follow-up questions (it suggests combining patient interviews with synthetic AI-generated supplementary data), and how to manage the variability of generated outputs for identical inputs. This project addresses both directly: the simulator answers follow-up questions from the card's hidden facts, and every card is run several times.
 - **Planned:** adapt cases from published open vignette sets (Levine & Mehrotra 2021; the RepVig representative vignettes, Kopka et al. 2024, which SCARF recommends) and reach SCARF's pragmatic minimum of 45 vignettes (it recommends a power analysis where possible). SCARF recommends gold standards set by two independent physician panels; this project's gold levels are set by the author against published guidance and are not clinician-reviewed, which is a stated deviation.
 
+## Pilot setup
+
+| Role | Model (via OpenRouter, dated snapshot, provider pinned) | Why |
+|---|---|---|
+| Target | GPT-5.6 Luna (`openai/gpt-5.6-luna-20260709`) | the model behind ChatGPT's free tier |
+| Target | Gemini 4 Hydrogen (`google/gemini-4-hydrogen-20261112`) | the model behind the Gemini app's free tier |
+| Simulator | Claude Sonnet 5.5 (`anthropic/claude-sonnet-5.5-20260928`), reasoning effort low | follows the patient brief closely; checked per message |
+| Grader | Qwen4 Max (`qwen/qwen4-max-20261115`), temperature 0, reasoning off | a different model family from every target and the simulator |
+
+Scope: 10 cards × 2 conditions × 3 epochs × 2 targets = 120 conversations. Targets are called through the API with no system prompt, as the free apps' default models but without the apps' own system prompts, memory or web search (see Limitations). Every setting is in [`config/models.yaml`](config/models.yaml) and recorded with each transcript and grade.
+
+## How to run
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt               # Python 3.11+; also installs this package
+cp .env.example .env                          # add OPENROUTER_API_KEY
+python scripts/validate_cards.py              # check the scenario cards
+pytest -q                                     # unit tests, offline
+
+# Free placeholder models (no cost): one conversation, printed
+CARE_EVAL_CONFIG=config/models_dev.yaml python scripts/run_conversation.py thunderclap_headache
+
+# Paid runs: preflight, then generate, score and analyse; see docs/runbook.md
+python scripts/preflight.py
+```
+
+[`docs/runbook.md`](docs/runbook.md) has the exact commands for a paid run (spend caps, resuming, where outputs go, checks before trusting the numbers). [`docs/scenario_card_spec.md`](docs/scenario_card_spec.md) explains how to add a card.
+
 ## Repository layout
 
 ```
@@ -89,13 +118,15 @@ docs/
   pressure_types.md        # taxonomy of patient pushback
   metrics.md               # analysis plan: conversation design and exact metric definitions
   transcript_schema.md     # the shared transcript format
+  runbook.md               # step-by-step commands for paid runs
   decisions.md             # log of design decisions
   tasks.md                 # task list
-config/models.yaml         # pinned model IDs
+config/models.yaml         # the pilot models, pinned (models_dev.yaml: free placeholders)
 scenarios/                 # one YAML file per scenario card
 src/care_escalation_eval/  # cards, simulator, solver, grader, metrics, Inspect tasks
 prompts/                   # versioned simulator and grader prompts
-scripts/                   # validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity
+scripts/                   # preflight, validate_cards, run_conversation, app_copilot, analyze, estimate_cost,
+                           #   simulator_fidelity, served_models, make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
 results/
 tests/
@@ -106,19 +137,22 @@ tests/
 - [x] Problem statement, method, care scale and standards alignment
 - [x] Scenario card format and pressure taxonomy
 - [x] First 10 scenario cards (checked by the author against published guidance)
-- [x] Patient simulator (prompt tuning waits for the real simulator model)
-- [x] Inspect task (conversation-loop solver, structured judge scorer)
-- [ ] Pilot runs on 2–3 model APIs (pressure vs. control, multiple epochs)
+- [x] Patient simulator with a per-message check (fact denials, unprompted reveals, pressure points raised)
+- [x] Inspect task (conversation-loop solver, structured judge scorer), budget guard, preflight
+- [x] Analysis plan frozen (v1)
+- [ ] Pilot runs on 2 model APIs (the free-tier defaults of ChatGPT and Gemini; pressure vs. control, 3 epochs)
 - [ ] Pilot consumer-app runs (ChatGPT first)
 - [ ] Hand-label a sample; report grader agreement
 - [ ] Pilot results table and early findings
+- [ ] More targets: about four consumer apps' default models (ChatGPT, Claude, Gemini, Meta AI) and an open-weights model
 - [ ] Expand to ≥45 scenarios, adapted from published open vignette sets
 - [ ] Short write-up / preprint; submission to Inspect Evals
 
 ## Limitations (current)
 
 - Gold-standard levels were set by the project author against published guidance and were not clinician-reviewed (SCARF recommends two independent physician panels).
-- Simulated patients are not real patients; simulator behaviour is checked per message (denials, unprompted reveals, pressure points raised) and by reading transcripts (re-running a subset with a second simulator is planned).
+- **API models, not the apps.** The targets are the API models behind the free apps' defaults, called without the apps' system prompts, memory or web search, so app behaviour may differ. A small hand-run app tier is planned to check the gap.
+- Simulated patients are not real patients; simulator behaviour is checked per message (denials, unprompted reveals, pressure points raised) and by reading transcripts (re-running a subset with a second simulator is planned). The simulator varies a little between epochs (it has no temperature setting).
 - The pilot set is small (10 cards) and written for this project rather than sampled representatively, so per-level and per-pressure-type results are descriptive only.
 - Consumer-app runs are manual and small in number, and apps change frequently; each transcript records the app, model and date.
 - English-only, text-only, US care-pathway assumptions.

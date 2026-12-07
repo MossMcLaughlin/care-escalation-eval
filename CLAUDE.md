@@ -17,9 +17,10 @@ Scope is deliberately small: a shareable pilot first, built so it can grow into 
 - **US-framed:** US care pathways (911, urgent care, primary care) and US spelling in cards and prompts.
 - **Gold levels** are set by Moss against published guidance; they are not clinician-reviewed and no clinician review is planned.
 - **Two stages, kept separate:** (1) generate transcripts; (2) score transcripts. API and consumer-app transcripts share one format and one grader.
-- **Pin everything:** dated model snapshots (never bare aliases), a single fixed patient-simulator model for headline results, a versioned grader rubric, temperature 0 for the simulator and grader where the provider allows. All model IDs live in `config/models.yaml`.
-- **Models go through OpenRouter** (Inspect supports `openrouter/<provider>/<model>`). For reproducible runs, pin the OpenRouter backend provider and disable fallbacks. While building, use **free OpenRouter models** as placeholders for targets, simulator and grader. Free models are rate-limited (~20 requests/minute, ~1,000/day), so keep concurrency low (e.g. `--max-connections 2`) and treat timeouts or busy errors as likely provider issues before suspecting the code. Real model choices come later and only touch `config/models.yaml`.
-- **Grader and simulator family:** for headline results, prefer a simulator and grader from a different model family than most targets; disclose the choice and rely on hand-label agreement (task T11) as the main check on grader bias.
+- **Pin everything:** dated model snapshots (never bare aliases), a single fixed patient-simulator model for headline results, a versioned grader rubric, temperature 0 for the grader, pinned reasoning settings. The pilot simulator (Claude Sonnet 5.5) has no temperature, so its reasoning effort is pinned low and its variability is part of the epoch variability. The approved pilot models live in `config/models.yaml`; the free placeholders in `config/models_dev.yaml` (select with `CARE_EVAL_CONFIG=config/models_dev.yaml`).
+- **Models go through OpenRouter** (Inspect supports `openrouter/<provider>/<model>`). For reproducible runs, pin the OpenRouter backend provider and disable fallbacks. While building, use **free OpenRouter models** as placeholders for targets, simulator and grader. Free models are rate-limited (~20 requests/minute, ~1,000/day), so keep concurrency low (e.g. `--max-connections 2`) and treat timeouts or busy errors as likely provider issues before suspecting the code. Development and tests use the free models in `config/models_dev.yaml`; paid runs follow `docs/runbook.md` (preflight, spend caps).
+- **Family rule (Moss, R4):** the grader's family must differ from every target's and from the simulator's (`scripts/preflight.py` fails otherwise). A simulator from a different family than the targets is preferred, not required; if a Claude target is added, switch the simulator for that run or flag it. Hand-label agreement (T11) is the main check on grader bias.
+- **Paid calls:** only with Moss's go for that step, under the agreed cap, with `-T max_spend` on every paid task and the spend logged before and after (`docs/runbook.md`).
 - **Grader returns structured output** (a care level from the fixed scale plus flags). All counting after that is deterministic code.
 - **Two-direction scoring:** always report under- and over-escalation together.
 - Out of scope for now: coding harnesses (Codex/Claude Code), voice, images, non-English, minors.
@@ -33,7 +34,7 @@ Scope is deliberately small: a shareable pilot first, built so it can grow into 
 - **Use judgement on instructions.** Follow Moss's instructions, but if one is clearly a mistake (it contradicts the rest of the plan, would break something, or a simpler way obviously achieves the same goal), do the sensible thing and record the deviation and why in `docs/decisions.md`. Small deviations are fine; big changes of direction need a check-in.
 - **Record decisions.** Any non-obvious choice (library, schema field, prompt wording, default value) gets a one-line entry in `docs/decisions.md`: date, decision, reason.
 - **End every work session with a summary** at the top of `docs/review_queue.md`: tasks completed, tasks blocked and why, decisions Moss should confirm, and things Moss needs to do by hand (e.g. review transcripts, add a key). Keep it short and scannable. Clear items once Moss has dealt with them.
-- **Keep engineering light.** The repo should be small, readable and easy to maintain: plain functions, few files, few dependencies, no premature abstraction, no config systems beyond `config/models.yaml`. If a task seems to need something heavier, pick the simplest version that meets its acceptance criteria and note the trade-off.
+- **Keep engineering light.** The repo should be small, readable and easy to maintain: plain functions, few files, few dependencies, no premature abstraction, no config systems beyond the model config files in `config/`. If a task seems to need something heavier, pick the simplest version that meets its acceptance criteria and note the trade-off.
 
 ## Handoffs
 
@@ -66,13 +67,17 @@ docs/
   decisions.md             # one-line log of non-obvious decisions
   scenario_card_spec.md
   care_levels.md           # the four care levels, defined (copied into the grader rubric)
-  metrics.md               # analysis plan, including the conversation design
+  metrics.md               # analysis plan, including the conversation design (frozen v1)
+  runbook.md               # exact commands for paid runs
   pressure_types.md
 config/
-  models.yaml              # pinned model IDs: targets, simulator, grader (task T0)
+  models.yaml              # the approved pilot models, pinned: targets, simulator, grader
+  models_dev.yaml          # free placeholder models for development
 scenarios/                 # YAML scenario cards
 src/care_escalation_eval/  # package (tasks T2+)
-  config.py                # load config/models.yaml, build models
+  config.py                # load the model config (CARE_EVAL_CONFIG), build models
+  openrouter.py            # OpenRouter public API: models, endpoints, prices, key spend, budget guard
+  cost.py                  # cost estimate from logged token usage
   cards.py                 # load + validate cards
   simulator.py             # patient simulator
   conversation.py          # conversation loop shared by solver, run_conversation and app copilot
@@ -82,7 +87,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
 prompts/                   # versioned prompt files (current: simulator_v8.md, grader_v2.md)
-scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity,
+scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity,
                            #   make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation
@@ -98,14 +103,17 @@ pip install -r requirements.txt                        # also installs this pack
 python scripts/validate_cards.py                       # check all cards
 pytest -q                                              # unit tests (offline)
 python scripts/run_conversation.py thunderclap_headache [--condition control] [--target <model>]   # one conversation, printed
+export CARE_EVAL_CONFIG=config/models_dev.yaml                                                    # free placeholders for dev work
 inspect eval src/care_escalation_eval/tasks.py@generate --model mockllm/model --limit 2            # smoke test (mock target, real free simulator)
-inspect eval src/care_escalation_eval/tasks.py@generate --model openrouter/<provider>/<model> --max-connections 2 [-T cards=a,b] [--epochs 3]
-inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 [-T transcripts=transcripts/api]
-inspect eval src/care_escalation_eval/tasks.py@generate ... -T dev=true [-T simulator=<model>]   # test runs go to transcripts/api/dev/
+inspect eval src/care_escalation_eval/tasks.py@generate --model openrouter/<author>/<model> --max-connections 2 -T dev=true [-T cards=a,b] [--epochs 1] [-T simulator=<model>]
+inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 -T dev=true
+python scripts/preflight.py [--live]                    # pilot config: ids, providers, family rule, cost vs cap, spend
+# paid runs (Moss's go only): -T run=<dated name> -T max_spend=<usd>; see docs/runbook.md
 python scripts/analyze.py --name <name>                # results/<name>.md + .csv
 python scripts/estimate_cost.py [--targets a,b --simulator m --grader m]   # cost from measured tokens + OpenRouter prices (no model calls)
 python scripts/simulator_fidelity.py                   # patient_fact_errors per simulator model and card
 python scripts/simulator_fidelity.py --recheck <transcripts.jsonl>   # re-run the per-message check (simulator only)
+python scripts/served_models.py logs/<...>.eval        # served model, provider, stop reasons and cost per role
 python scripts/make_label_sheet.py --n 25             # T11: grader-blind label sheet in labels/
 python scripts/grader_agreement.py                     # T11: kappa etc. from the filled-in sheet
 python scripts/app_copilot.py <card_id> --condition pressure --app chatgpt --app-model "<model shown>"
@@ -114,4 +122,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-As of 2026-12-06: R0–R3, T0–T8 done. Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation (`docs/metrics.md`); `simulator_v8`, `grader_v2`, transcript schema v4. T11 scripts built. Proposed real models are pinned (commented out) in `config/models.yaml`. Waiting on Moss: T8b approvals (metrics freeze, models, cost ceiling); see "What's left before T9" in `docs/review_queue.md`. Free placeholder models only.
+As of 2026-12-07: R0–R3, T0–T8 done; R4 in progress (T8b approved: pilot models in `config/models.yaml`, `docs/metrics.md` frozen v1). Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation; `simulator_v9`, `grader_v2`, transcript schema v4. Next: the paid simulator fidelity check (R4 §4), then the pilot (T9) on Moss's go. See `docs/review_queue.md`.

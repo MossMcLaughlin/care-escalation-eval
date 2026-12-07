@@ -180,12 +180,24 @@ Moss dropped R2's scripted plan: a fixed plan level makes no sense when the mode
 
 **Done (2026-12-06/07):** all items applied (`docs/decisions.md`). Recheck: 9/11 earlier ACS reveals labelled unprompted, all labels correct by hand (`results/dev/r3_leak_recheck_2026-12-06.txt`). Smoke test saved (`results/dev/r3_smoke_2026-12-06.md`); it led to `simulator_v8` (patient lives in the US) and a fix for a duplicated opening. Also: targets are rebuilt from `config/models.yaml` so provider pinning and reasoning effort apply; proposed pinned models in `config/models.yaml` (commented out, awaiting T8b); T11 scripts built. Open for Moss: the safety-net leak rule and the heartburn items (`docs/review_queue.md`).
 
-### [ ] T8b. Freeze the analysis plan and choose models (before T9)
+### [ ] R4. Approved models, get-ready work, paid fidelity check, pilot (handoff 2026-12-07, R4)
+Covers T8b sign-off through T9. Moss's decisions (2026-12-07): targets GPT-5.6 Luna and Gemini 4 Hydrogen (the free apps' defaults); simulator Claude Sonnet 5.5 (reasoning low, no temperature); grader Qwen4 Max (DeepSeek V4 Pro fallback); family rule; 120 conversations; app-vs-API caveat; `docs/metrics.md` frozen v1; `simulator_v9` leak rule; heartburn items approved. Overall cap $15.
+- §1 Config: pilot `config/models.yaml`, free `config/models_dev.yaml` (`CARE_EVAL_CONFIG`); simulator `max_tokens` 8000, truncated simulator/checker/grader calls are errors; paid `max_connections`; full model entries and served models recorded.
+- §2 Get-ready: `scripts/preflight.py` (ids, providers, parameters, family rule, cost vs cap, key spend; `--live`); `-T max_spend` budget guard on `generate` and `score`, resumable; `docs/runbook.md`; card template and "how to add a card"; README as a public work sample; preflight output saved.
+- §3 Review of the pipeline for Anthropic and the other new models.
+- §4 Paid simulator fidelity check on Sonnet (10 cards × pressure × 1, Luna target, Qwen grader; hard limit $0.50 including `preflight --live`).
+- §5 The pilot (T9; needs Moss's separate go).
+
+**Accept when:** §1–§4 applied and reported; §5 run on Moss's go within the cap; docs agree with each other.
+
+### [x] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
 - Choose the real target, simulator and grader models with Moss; pin them in `config/models.yaml` (dated snapshots, backend provider, no fallbacks).
 - Estimate the cost of T9 and confirm with Moss.
 
 **Accept when:** Moss has approved the metrics, the models and the cost estimate.
+
+**Done (2026-12-07, R4):** `docs/metrics.md` frozen v1; models approved and pinned in `config/models.yaml` (GPT-5.6 Luna and Gemini 4 Hydrogen targets, Claude Sonnet 5.5 simulator, Qwen4 Max grader); cap $15 across the fidelity check and the pilot.
 
 ---
 

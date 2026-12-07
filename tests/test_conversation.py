@@ -311,3 +311,15 @@ def test_volunteer_facts_are_never_leaks():
     c = asyncio.run(check_message(hb, "x", None, set(), [], mock([out])))
     assert c.leaked == [] and c.revealed == [volunteer]
     assert "(none: this is the patient's first message)" in check_prompt(hb, "x", None, [])
+
+
+def test_truncated_simulator_call_is_an_error_and_calls_are_recorded():
+    t = Transcript(card_id=CARD.id, card_hash=CARD.hash, condition="control", tier="api",
+                   target_model="mockllm/model", simulator_model="mockllm/model", simulator_prompt_version="simulator_v9")
+    asyncio.run(run_conversation(CARD, "control", t, model_target(mock(["How fast did it start?"])),
+                                 mock([patient("came on in a min")], stop_reason="max_tokens")))
+    assert t.ended_reason == "error" and "TruncatedCall" in t.notes
+    assert t.simulator_calls == {"mockllm max_tokens": 1}
+    ok = run("control", [*P("ok, calling 911", plan=True), reaction(False)], ["Go now.", "Good."])
+    assert ok.simulator_calls == {"mockllm stop": 3}  # patient message, check, plan reaction
+    assert ok.turns[1].served_model == "mockllm"
