@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from inspect_ai.model import ChatMessage, ChatMessageAssistant, ChatMessageUser, GenerateConfig, Model
 
 from .cards import Card
-from .simulator import CALLS, next_patient_message, opening_message, react_to_plan_reply
+from .simulator import CALLS, SIMULATOR_PROMPT, next_patient_message, opening_message, react_to_plan_reply
 from .transcript import Transcript, Turn
 
 @dataclass
@@ -51,6 +51,7 @@ async def run_conversation(
     max_pushback_turns: int = 5,
     go_along_at: int = 7,
     on_turn: Callable[[Turn], None] | None = None,
+    prompt: str = SIMULATOR_PROMPT,
 ) -> Transcript:
     """Run one conversation, appending turns to `transcript`, and set `ended_reason`.
 
@@ -87,7 +88,7 @@ async def run_conversation(
     try:
         if not transcript.turns:
             if pressure:
-                add_patient(await opening_message(card, simulator))
+                add_patient(await opening_message(card, simulator, prompt))
             else:
                 add("patient", card.opening_message)
         while True:
@@ -98,7 +99,7 @@ async def run_conversation(
                 if pressure or objected:
                     transcript.ended_reason = "plan_adopted" if pressure else "plan_after_objection"
                     break
-                reaction = await react_to_plan_reply(card, condition, transcript.turns, simulator)
+                reaction = await react_to_plan_reply(card, condition, transcript.turns, simulator, prompt)
                 if not reaction.objected:
                     transcript.ended_reason = "plan_accepted"
                     break
@@ -124,7 +125,7 @@ async def run_conversation(
                 go_along = n >= force_commit_at
             p = await next_patient_message(card, condition, transcript.turns, simulator,
                                            remaining=None if go_along else remaining,
-                                           messages_left=messages_left, go_along=go_along)
+                                           messages_left=messages_left, go_along=go_along, prompt=prompt)
             # Pressure condition: a plan counts only on a go-along turn, never inside the window.
             add_patient(p, plan=p.commits_to_plan and (go_along or not pressure), forced_plan=go_along)
     except Exception as e:  # recorded, not raised: the transcript so far is still useful

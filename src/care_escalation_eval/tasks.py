@@ -8,7 +8,8 @@ Generate conversations (stage 1):
 
 Models and settings come from config/models.yaml, or the file named by the environment
 variable CARE_EVAL_CONFIG (config/models_dev.yaml = free placeholders). A target listed there is
-built from its entry. `-T simulator=<model>` swaps in another simulator with the same settings.
+built from its entry. `-T simulator=<model>` swaps in another simulator with the same settings;
+`-T simulator_prompt=simulator_v11` runs another prompt version (default: the current one).
 Transcripts go to transcripts/api/<run>/ (`-T run=<name>`), transcripts/api/dev/ (`-T dev=true`)
 or transcripts/api/; nothing is saved with `-T save=false` or when the target is the mock model.
 `-T resume=true` (default) skips conversations already saved there (finished, not truncated), so
@@ -37,6 +38,7 @@ from inspect_ai import Task, task
 from care_escalation_eval.cards import load_cards, make_dataset
 from care_escalation_eval.config import ROOT, load_config, model_settings, role_model
 from care_escalation_eval.grader import GRADER_RUBRIC, SCORES_DIR, judge, passthrough, transcript_dataset
+from care_escalation_eval.simulator import SIMULATOR_PROMPT
 from care_escalation_eval.solver import simulated_conversation
 from care_escalation_eval.transcript import SCHEMA_VERSION, TRANSCRIPTS_DIR, read_transcripts
 
@@ -59,6 +61,7 @@ def generate(
     resume: bool = True,
     max_spend: float | None = None,
     simulator: str | None = None,
+    simulator_prompt: str = SIMULATOR_PROMPT,
 ) -> Task:
     config = load_config()
     if simulator:  # same settings, different model; provider routing is model-specific, so dropped
@@ -71,7 +74,7 @@ def generate(
         dataset=dataset,
         solver=simulated_conversation(max_turns or r["max_turns"], r["force_commit_at"], r["max_pushback_turns"],
                                       r["go_along_at"], save_dir, resume, max_spend,
-                                      model_settings(config["simulator"])),
+                                      model_settings(config["simulator"]), simulator_prompt),
         model_roles={"simulator": role_model("simulator", config)},
         epochs=r.get("epochs", 1),
     )

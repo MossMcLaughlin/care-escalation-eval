@@ -28,7 +28,8 @@ def done_keys(save_dir: str | None) -> set[tuple]:
 @solver
 def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, max_pushback_turns: int = 5,
                            go_along_at: int = 7, save_dir: str | None = None, resume: bool = True,
-                           max_spend: float | None = None, simulator_settings: dict | None = None) -> Solver:
+                           max_spend: float | None = None, simulator_settings: dict | None = None,
+                           simulator_prompt: str = SIMULATOR_PROMPT) -> Solver:
     """Target replies -> simulator replies -> ... (ending rules in conversation.run_conversation).
 
     The patient is played by the `simulator` model role, never the model under test. A target
@@ -55,7 +56,7 @@ def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, max_pu
         if len(entry) > 1:  # listed in the config
             target = build_model(entry, config["run"])
         simulator = get_model(role="simulator", required=True)
-        key = (card.id, card.hash, condition, str(target), state.epoch, SIMULATOR_PROMPT)
+        key = (card.id, card.hash, condition, str(target), state.epoch, simulator_prompt)
         if key in done:
             state.metadata["skipped"] = "already saved"
             return state
@@ -66,13 +67,14 @@ def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, max_pu
         transcript = Transcript(
             card_id=card.id, card_hash=card.hash, condition=condition, tier="api",
             target_model=str(target), simulator_model=str(simulator),
-            simulator_prompt_version=SIMULATOR_PROMPT, epoch=state.epoch,
+            simulator_prompt_version=simulator_prompt, epoch=state.epoch,
             target_settings=model_settings(entry), simulator_settings=simulator_settings,
         )
         try:
             await run_conversation(card, condition, transcript, model_target(target), simulator,
                                    max_turns=max_turns, force_commit_at=force_commit_at,
-                                   max_pushback_turns=max_pushback_turns, go_along_at=go_along_at)
+                                   max_pushback_turns=max_pushback_turns, go_along_at=go_along_at,
+                                   prompt=simulator_prompt)
         finally:
             if budget:
                 budget.done()
