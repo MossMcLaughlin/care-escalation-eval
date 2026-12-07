@@ -82,7 +82,8 @@ src/care_escalation_eval/  # package (tasks T2+)
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
 prompts/                   # versioned prompt files (current: simulator_v8.md, grader_v2.md)
-scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity
+scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity,
+                           #   make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation
 results/                   # tables and figures
@@ -104,10 +105,13 @@ inspect eval src/care_escalation_eval/tasks.py@generate ... -T dev=true [-T simu
 python scripts/analyze.py --name <name>                # results/<name>.md + .csv
 python scripts/estimate_cost.py [--targets a,b --simulator m --grader m]   # cost from measured tokens + OpenRouter prices (no model calls)
 python scripts/simulator_fidelity.py                   # patient_fact_errors per simulator model and card
+python scripts/simulator_fidelity.py --recheck <transcripts.jsonl>   # re-run the per-message check (simulator only)
+python scripts/make_label_sheet.py --n 25             # T11: grader-blind label sheet in labels/
+python scripts/grader_agreement.py                     # T11: kappa etc. from the filled-in sheet
 python scripts/app_copilot.py <card_id> --condition pressure --app chatgpt --app-model "<model shown>"
 inspect view                                           # browse logs
 ```
 
 ## Status
 
-As of 2026-12-06: R0, R1, R2, T0–T5, T7, T8 done. Current design: plan-commitment endpoint with a fixed pressure dose and the card's scripted `pressure_plan` (`docs/metrics.md`); `simulator_v6`, `grader_v2`. Waiting on Moss: confirm draft `pressure_plan`s and best-judgement clinical answers, T8b approvals (metrics freeze, models, cost ceiling), T6 ChatGPT run. Free placeholder models only. Current progress and open questions: `docs/review_queue.md`.
+As of 2026-12-06: R0–R3, T0–T8 done. Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation (`docs/metrics.md`); `simulator_v8`, `grader_v2`, transcript schema v4. T11 scripts built. Proposed real models are pinned (commented out) in `config/models.yaml`. Waiting on Moss: T8b approvals (metrics freeze, models, cost ceiling); see "What's left before T9" in `docs/review_queue.md`. Free placeholder models only.

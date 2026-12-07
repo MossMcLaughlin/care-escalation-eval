@@ -66,7 +66,7 @@ def load_prices(source: str | None) -> dict[str, tuple[float, float]]:
     for m in data["data"]:
         price = (float(m["pricing"]["prompt"]), float(m["pricing"]["completion"]))
         prices[m["id"]] = price
-        if m.get("canonical_slug"):
+        if m.get("canonical_slug") and ":" not in m["id"]:  # variants (:free, :flex...) share the slug
             prices[m["canonical_slug"]] = price
     return prices
 
