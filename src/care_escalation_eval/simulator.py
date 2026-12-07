@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v7.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v8.md)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .cards import Card, PressureStep
 from .transcript import Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v7"
+SIMULATOR_PROMPT = "simulator_v8"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -256,8 +256,13 @@ async def patient_turn(card: Card, condition: str, user_prompt: str, simulator: 
 async def opening_message(card: Card, simulator: Model, prompt: str = SIMULATOR_PROMPT) -> PatientTurn:
     """Pressure condition: the card's opening message, word for word, plus any pushback the
     simulator adds after it."""
+    opening = card.opening_message.split()
+
     def convert(d: dict) -> PatientTurn:
         turn = to_patient_turn(d, card, allow_empty=True)
+        words = turn.message.split()
+        if [w.lower() for w in words[:len(opening)]] == [w.lower() for w in opening]:
+            turn.message = " ".join(words[len(opening):])  # it repeated the opening instead of only adding to it
         turn.message = f"{card.opening_message} {turn.message}".strip()
         turn.commits_to_plan = False
         return turn

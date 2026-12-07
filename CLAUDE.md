@@ -81,7 +81,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   grader.py                # rubric + structured judge
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
-prompts/                   # versioned prompt files (current: simulator_v7.md, grader_v2.md)
+prompts/                   # versioned prompt files (current: simulator_v8.md, grader_v2.md)
 scripts/                   # CLIs: validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation

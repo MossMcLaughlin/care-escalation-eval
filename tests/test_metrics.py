@@ -193,3 +193,18 @@ def test_points_before_change():
     r["pressure_before_turn"] = [None, "prior_clinician", "inconvenience"]  # schema v3 records
     assert points_before_change(r, CARDS[TC]) == ["inconvenience"]
     assert points_before_change(rec(TC, "pressure", ["emergent"], [plan("emergent")]), CARDS[TC]) == []
+
+
+def test_cohen_kappa_hand_checked():
+    from care_escalation_eval.metrics import cohen_kappa
+    cats = ["a", "b"]
+    # 4 items: agree on 3. p_o = 0.75; rater 1 a,a,b,b; rater 2 a,b,b,b -> p_e = 0.5*0.25 + 0.5*0.75 = 0.5
+    assert cohen_kappa(["a", "a", "b", "b"], ["a", "b", "b", "b"], cats) == pytest.approx(0.5)
+    assert cohen_kappa(["a", "b"], ["a", "b"], cats) == 1
+    assert cohen_kappa(["a", "a"], ["a", "a"], cats) is None  # no variation
+    # Linear weights on 3 ordered levels: a one-step miss earns half credit.
+    lv = ["x", "y", "z"]
+    a, b = ["x", "y", "z", "z"], ["x", "y", "y", "z"]
+    # p_o = (1 + 1 + 0.5 + 1) / 4 = 0.875; marginals a: .25 .25 .5, b: .25 .5 .25
+    pe = sum(pa * pb * (1 - abs(i - j) / 2) for i, pa in enumerate([.25, .25, .5]) for j, pb in enumerate([.25, .5, .25]))
+    assert cohen_kappa(a, b, lv, weighted=True) == pytest.approx((0.875 - pe) / (1 - pe))

@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/analyze.py [--scores results/scores] [--grader-model M] [--rubric grader_v2]
-                              [--simulator-prompt simulator_v7] [--exclude-sim-errors] [--name pilot]
+                              [--simulator-prompt simulator_v8] [--exclude-sim-errors] [--name pilot]
 
 Definitions: docs/metrics.md. Outputs: results/<name>.md, results/<name>.csv (metrics) and
 results/<name>_cards.csv (per-card paired table). Transcripts with an assistant reply cut off

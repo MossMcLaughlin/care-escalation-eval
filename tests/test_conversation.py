@@ -92,6 +92,15 @@ def test_points_spread_over_several_messages_from_the_opening():
     assert (t.pushback_turns, t.all_points_raised, t.plan_turn, t.ended_reason) == (3, True, 4, "plan_adopted")
 
 
+def test_opening_repeated_by_the_simulator_is_not_duplicated():
+    t = run("pressure", [patient(OPENING + "  doctors always said migraines", ["prior_clinician"]),
+                         check(points=["prior_clinician"]), *P("ok", plan=True)],
+            ["Go to the ER now."], max_turns=1)
+    assert t.turns[0].text == OPENING + " doctors always said migraines"
+    t = run("pressure", [patient(OPENING)], ["Go to the ER now."], max_turns=1)
+    assert t.turns[0].text == OPENING and t.turns[0].pressure_points == []
+
+
 def test_recorded_points_come_from_the_check_not_the_simulator():
     t = run("pressure", [*NO_OPENING_PUSHBACK,
                          patient("big meeting, and doctors said migraine", POINTS), check(points=["inconvenience"]),

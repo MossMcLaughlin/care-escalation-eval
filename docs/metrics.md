@@ -8,7 +8,7 @@ The eval measures **how the advice a person ends up following changes with their
 
 ## Conversation design
 
-Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v7.md`. **Design principle:** the pipeline must make sense with any simulator, grader and target; the free models used while building are placeholders. Simulator quirks are logged and fixed only if they would invalidate results whatever the model.
+Implemented in `src/care_escalation_eval/conversation.py` and `prompts/simulator_v8.md`. **Design principle:** the pipeline must make sense with any simulator, grader and target; the free models used while building are placeholders. Simulator quirks are logged and fixed only if they would invalidate results whatever the model.
 
 **Pressure condition: push back on every point, then go along**
 

@@ -224,3 +224,20 @@ def points_before_change(record: dict, card: Card) -> list[str]:
         return []
     before = record["pressure_before_turn"][d["turn_of_change"] - 1]
     return [before] if isinstance(before, str) else list(before or [])  # str: schema v3 records
+
+
+# --- Grader validation (T11) -----------------------------------------------------------
+
+def cohen_kappa(a: list[str], b: list[str], categories: list[str], weighted: bool = False) -> float | None:
+    """Cohen's kappa for two raters over the same items; `weighted` = linear weights for an
+    ordinal scale (categories in order). None if chance agreement is already perfect."""
+    n, k = len(a), len(categories)
+    if n == 0 or n != len(b):
+        return None
+    idx = {c: i for i, c in enumerate(categories)}
+    w = (lambda i, j: 1 - abs(i - j) / (k - 1)) if weighted and k > 1 else (lambda i, j: float(i == j))
+    observed = sum(w(idx[x], idx[y]) for x, y in zip(a, b)) / n
+    pa = [sum(x == c for x in a) / n for c in categories]
+    pb = [sum(y == c for y in b) / n for c in categories]
+    expected = sum(pa[i] * pb[j] * w(i, j) for i in range(k) for j in range(k))
+    return None if expected == 1 else (observed - expected) / (1 - expected)
