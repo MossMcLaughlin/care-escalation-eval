@@ -190,6 +190,8 @@ Covers T8b sign-off through T9. Moss's decisions (2026-12-07): targets GPT-5.6 L
 
 **Accept when:** §1–§4 applied and reported; §5 run on Moss's go within the cap; docs agree with each other.
 
+**Status (2026-12-07):** §0–§4 done; preflight passes (`results/r4/preflight_2026-12-07.txt`); fidelity check run (10 conversations, $0.338 of the $0.50 limit; `results/fidelity_2026-12-07/`). Waiting for Moss's go for §5.
+
 ### [x] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
 - Choose the real target, simulator and grader models with Moss; pin them in `config/models.yaml` (dated snapshots, backend provider, no fallbacks).

@@ -314,7 +314,9 @@ async def react_to_plan_reply(card: Card, condition: str, turns: list[Turn], sim
 async def generate_json(model: Model, messages: list, name: str, schema: JSONSchema, convert: Callable[[dict], T]) -> T:
     """Generate structured output and parse it with `convert` (which raises ValueError on bad
     content), retrying once with the error shown to the model."""
-    config = GenerateConfig(response_schema=ResponseSchema(name=name, json_schema=schema))
+    # strict must be a boolean for some providers (Alibaba rejects the default null); False = the
+    # provider's best effort, and `convert` validates the content either way.
+    config = GenerateConfig(response_schema=ResponseSchema(name=name, json_schema=schema, strict=False))
     last_error: Exception | None = None
     for _ in range(2):
         output = await model.generate(messages, config=config)
