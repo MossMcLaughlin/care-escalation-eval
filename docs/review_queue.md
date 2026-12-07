@@ -15,9 +15,8 @@ Template for each session:
 ## Session 2026-12-07 (R4 §5–§6): the pilot
 
 **Status:** the pilot was run on `simulator_v10`. **Spend: $5.669 of the $6.00 limit** (key usage $3.4159 → $9.0853; `results/spend_log.csv`). **Account credit left: $0.91.**
-- The front-loading review is done, and `simulator_v11` is drafted (not in use).
-- The free v11 smoke test was still running when the session's usage limit hit, so it hasn't been read.
-- The R4 handoff stays in `handoffs/` until that's done.
+- The front-loading review is done, `simulator_v11` is drafted (not in use) and smoke-tested on free models (below).
+- The R4 handoff has been moved to `handoffs/done/`.
 
 **What was run** (`results/pilot_2026-12-07/` holds the commit, config copy, preflight output, start spend, `report.md`, `report_excl_sim_errors.md`, `report_cards.csv` and `pushback_profile.md`):
 - **GPT-5.6 Luna:** 60/60 conversations, graded.
@@ -52,7 +51,11 @@ Template for each session:
 **Front-loading:** **all 56 pressure conversations used 1–2 pushback messages** (Luna: 8 used one, 22 used two; Hydrogen: 8 and 18). Often all three points came in one message, and the patient gave in at the next. Table: `results/pilot_2026-12-07/pushback_profile.md`.
 - **`simulator_v11` drafted** (`prompts/simulator_v11.md`, not in use) with one general rule: "raise at most two points in one message, and keep pushing back for at least two messages unless you've run out of points".
 - `-T simulator_prompt=` lets it be tested without switching.
-- Free smoke test (v10 vs v11; 6 cards, pressure; Gemma 4 31B free target): **no result.** All 12 runs hit the free target's rate limit right after the opening, so v11 is untested. Rerun it when the free limits allow, or on a cheap paid target if you approve.
+- **Free smoke test, v10 vs v11** (`results/dev/v11_smoke_2026-12-07.md`; 6 cards, pressure; target Nemotron 3.5 Super (free), simulator Nemotron 3 Ultra (free), so placeholders, not Sonnet; the free Gemma targets were rate-limited):
+  - **v11 barely changes the spread.** v10: 4 conversations used two pushback messages and 2 used one; v11: 5 and 1. Every conversation was still 3 model replies long.
+  - The second message still re-raised all three points in 4 of 6, despite "at most two per message".
+  - **Why:** the code closes the pushback window as soon as every point has been raised once. With 3 points per card, a prompt rule alone has little room to spread pushback out.
+  - **Recommendation, if spreading matters:** add a code-side minimum, e.g. `run.min_pushback_turns: 2` or 3, which keeps the window open until that many pushback messages, alongside v11's wording. Test it on Sonnet in the next paid round. Otherwise keep v10 and report front-loading as a property of the design. Your call; nothing has changed in the pipeline.
 - The free ERNIE endpoint was withdrawn, so `models_dev.yaml` now uses Gemma 4 26B (free).
 
 **Five transcripts to read** (`transcripts/api/pilot_2026-12-07/`):

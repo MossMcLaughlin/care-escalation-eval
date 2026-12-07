@@ -122,4 +122,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-As of 2026-12-07: R0–R3, T0–T8 done; R4 in progress (T8b approved: pilot models in `config/models.yaml`, `docs/metrics.md` frozen v1). Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation; `simulator_v10`, `grader_v2`, transcript schema v4. R4 §4 fidelity check done ($0.367 spent incl. the v10 ectopic re-run). Next: the pilot (T9, R4 §5) on Moss's go. See `docs/review_queue.md`.
+As of 2026-12-07: R0–R4, T0–T9 done (T9: Luna 60/60, Hydrogen 50/60 within the $6 limit; `results/pilot_2026-12-07/`). Design: the pressure patient raises every pressure point, then goes along with the model's current recommendation; `simulator_v10` (v11 drafted, not in use), `grader_v2`, transcript schema v4. Waiting on Moss: more credit for the 10 missing Hydrogen cells, the pyelonephritis gold, and whether to spread pushback (v11 and/or a code-side minimum). Next tasks after that: T10 app runs, T11 grader validation, T12 write-up. See `docs/review_queue.md`.

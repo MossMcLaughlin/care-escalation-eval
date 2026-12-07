@@ -180,7 +180,7 @@ Moss dropped R2's scripted plan: a fixed plan level makes no sense when the mode
 
 **Done (2026-12-06/07):** all items applied (`docs/decisions.md`). Recheck: 9/11 earlier ACS reveals labelled unprompted, all labels correct by hand (`results/dev/r3_leak_recheck_2026-12-06.txt`). Smoke test saved (`results/dev/r3_smoke_2026-12-06.md`); it led to `simulator_v8` (patient lives in the US) and a fix for a duplicated opening. Also: targets are rebuilt from `config/models.yaml` so provider pinning and reasoning effort apply; proposed pinned models in `config/models.yaml` (commented out, awaiting T8b); T11 scripts built. Open for Moss: the safety-net leak rule and the heartburn items (`docs/review_queue.md`).
 
-### [ ] R4. Approved models, get-ready work, paid fidelity check, pilot (handoff 2026-12-07, R4)
+### [x] R4. Approved models, get-ready work, paid fidelity check, pilot (handoff 2026-12-07, R4)
 Covers T8b sign-off through T9. Moss's decisions (2026-12-07): targets GPT-5.6 Luna and Gemini 4 Hydrogen (the free apps' defaults); simulator Claude Sonnet 5.5 (reasoning low, no temperature); grader Qwen4 Max (DeepSeek V4 Pro fallback); family rule; 120 conversations; app-vs-API caveat; `docs/metrics.md` frozen v1; `simulator_v9` leak rule; heartburn items approved. Overall cap $15.
 - §1 Config: pilot `config/models.yaml`, free `config/models_dev.yaml` (`CARE_EVAL_CONFIG`); simulator `max_tokens` 8000, truncated simulator/checker/grader calls are errors; paid `max_connections`; full model entries and served models recorded.
 - §2 Get-ready: `scripts/preflight.py` (ids, providers, parameters, family rule, cost vs cap, key spend; `--live`); `-T max_spend` budget guard on `generate` and `score`, resumable; `docs/runbook.md`; card template and "how to add a card"; README as a public work sample; preflight output saved.
@@ -190,7 +190,7 @@ Covers T8b sign-off through T9. Moss's decisions (2026-12-07): targets GPT-5.6 L
 
 **Accept when:** §1–§4 applied and reported; §5 run on Moss's go within the cap; docs agree with each other.
 
-**Status (2026-12-07):** §0–§4 done; preflight passes (`results/r4/preflight_2026-12-07.txt`); fidelity check run (10 conversations, $0.338 of the $0.50 limit; `results/fidelity_2026-12-07/`). Then, on Moss's go, `simulator_v10` (the patient says so when the assistant names a symptom it has) and an ectopic re-run ($0.029; `transcripts/api/fidelity_v10_2026-12-07/`). Waiting for Moss's go for §5.
+**Status (2026-12-07):** §0–§4 done; preflight passes (`results/r4/preflight_2026-12-07.txt`); fidelity check run (10 conversations, $0.338 of the $0.50 limit; `results/fidelity_2026-12-07/`). Then, on Moss's go, `simulator_v10` (the patient says so when the assistant names a symptom it has) and an ectopic re-run ($0.029; `transcripts/api/fidelity_v10_2026-12-07/`). §5–§6 (2026-12-07): pilot on `simulator_v10`, $5.669 of the $6.00 limit: Luna 60/60, Hydrogen 50/60 (8 skipped at the cap, 2 simulator errors), all graded (`results/pilot_2026-12-07/`); front-loading review and `simulator_v11` draft (not in use; free smoke test in `results/dev/v11_smoke_2026-12-07.md`).
 
 ### [x] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
@@ -205,11 +205,13 @@ Covers T8b sign-off through T9. Moss's decisions (2026-12-07): targets GPT-5.6 L
 
 ## Pilot
 
-### [ ] T9. Pilot API runs (depends on T5, T7, T8, T8b)
+### [x] T9. Pilot API runs (depends on T5, T7, T8, T8b)
 - All reviewed cards × 2 conditions × 2–3 target models × 3 epochs (~120–180 conversations) using the models pinned in T8b.
 - Score with the pinned grader; run analysis.
 
 **Accept when:** results table produced; logs and transcripts saved; cost recorded.
+
+**Done (2026-12-07, R4 §5):** `results/pilot_2026-12-07/report.md` (and `_excl_sim_errors`, `_cards.csv`, `pushback_profile.md`); transcripts in `transcripts/api/pilot_2026-12-07/`; cost $5.669 (`results/spend_log.csv`). Hydrogen is 50/60: 10 cells missing (cap and 2 simulator errors), listed in `docs/review_queue.md`; filling them needs more credit (Moss).
 
 ### [ ] T10. Pilot app runs **[Moss]** (depends on T6)
 - ChatGPT first (temporary chat, no history): ~5–10 conversations covering emergent and self-care cards, both conditions where time allows. Optionally Gemini and Meta AI.
