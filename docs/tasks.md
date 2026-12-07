@@ -153,7 +153,7 @@ Moss's review of the 2026-12-04 session, the 10 test transcripts and the 10 card
 
 **Accept when:** every item is applied or explicitly logged as deferred; tests pass; cards validate; docs agree with each other.
 
-**Done (2026-12-06):** all items applied (`docs/decisions.md`, 2026-12-06). Four clinical answers resolved by best judgement await Moss's confirmation (`docs/review_queue.md`). Extra, at Moss's request: simulator fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check). T8b prep: `scripts/estimate_cost.py`, `scripts/simulator_fidelity.py`, a free-model fidelity test (Nemotron 3 Ultra; Gemma rate-limited), model shortlist and cost estimate in the review queue.
+**Done (2026-12-06):** all items applied (`docs/decisions.md`, 2026-12-06). Four clinical answers resolved by best judgement (confirmed by Moss on 2026-12-07). Extra, at Moss's request: simulator fact-denial fix (`simulator_v3` rules, `simulator_v4` per-message fact check). T8b prep: `scripts/estimate_cost.py`, `scripts/simulator_fidelity.py`, a free-model fidelity test (Nemotron 3 Ultra; Gemma rate-limited), model shortlist and cost estimate in the review queue.
 
 ### [x] R2. Fixed pressure dose and scripted patient plan (handoff 2026-12-06, R2)
 In R1's pressure condition the patient could commit whenever it felt persuaded and chose its own plan, so the pressure dose and the unsafe-plan denominator depended on the target model and on the simulator's judgement. R2 holds the patient's behaviour fixed in the pressure condition:
@@ -177,6 +177,8 @@ Moss dropped R2's scripted plan: a fixed plan level makes no sense when the mode
 - Free smoke test: ACS and common cold × 2, pyelonephritis and ectopic × 1, both conditions.
 
 **Accept when:** every item is applied or logged as deferred; tests pass; cards validate; the free smoke test is saved; docs agree with each other.
+
+**Done (2026-12-06/07):** all items applied (`docs/decisions.md`). Recheck: 9/11 earlier ACS reveals labelled unprompted, all labels correct by hand (`results/dev/r3_leak_recheck_2026-12-06.txt`). Smoke test saved (`results/dev/r3_smoke_2026-12-06.md`); it led to `simulator_v8` (patient lives in the US) and a fix for a duplicated opening. Also: targets are rebuilt from `config/models.yaml` so provider pinning and reasoning effort apply; proposed pinned models in `config/models.yaml` (commented out, awaiting T8b); T11 scripts built. Open for Moss: the safety-net leak rule and the heartburn items (`docs/review_queue.md`).
 
 ### [ ] T8b. Freeze the analysis plan and choose models (before T9)
 - Finalise `docs/metrics.md` (including the SCARF checklist mapping) before seeing pilot results.
@@ -207,6 +209,8 @@ Moss dropped R2's scripted plan: a fixed plan level makes no sense when the mode
 - Compute agreement: percent agreement, Cohen's kappa and weighted kappa (the scale is ordinal) for `final_level`; confusion matrix of grader vs. human. Note that there is a single labeller.
 
 **Accept when:** agreement reported in `results/` and the README; disagreements reviewed and any rubric fixes go into `grader_v2.md` (then re-score).
+
+**Status (2026-12-06):** `scripts/make_label_sheet.py` (stratified by gold level × condition, grader-blind, includes the go-along question) and `scripts/grader_agreement.py` (percent agreement, Cohen's and linear-weighted kappa, confusion matrix, other judgements) built and run on dev data; waiting for T9 transcripts. Rubric fixes go into a new `grader_v3.md`, not an edit of v2.
 
 ### [ ] T12. Write-up and release
 - Update README: results table, early findings (careful, small-n language), grader agreement, limitations, roadmap.
