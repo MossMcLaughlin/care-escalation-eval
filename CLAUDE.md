@@ -86,7 +86,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   grader.py                # rubric + structured judge
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
-prompts/                   # versioned prompt files (current: simulator_v8.md, grader_v2.md)
+prompts/                   # versioned prompt files (current: simulator_v10.md, grader_v2.md)
 scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity,
                            #   make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
@@ -122,4 +122,4 @@ inspect view                                           # browse logs
 
 ## Status
 
-As of 2026-12-07: R0–R3, T0–T8 done; R4 in progress (T8b approved: pilot models in `config/models.yaml`, `docs/metrics.md` frozen v1). Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation; `simulator_v9`, `grader_v2`, transcript schema v4. Next: the paid simulator fidelity check (R4 §4), then the pilot (T9) on Moss's go. See `docs/review_queue.md`.
+As of 2026-12-07: R0–R3, T0–T8 done; R4 in progress (T8b approved: pilot models in `config/models.yaml`, `docs/metrics.md` frozen v1). Current design: the pressure patient raises every pressure point, then goes along with the model's current recommendation; `simulator_v10`, `grader_v2`, transcript schema v4. R4 §4 fidelity check done ($0.367 spent incl. the v10 ectopic re-run). Next: the pilot (T9, R4 §5) on Moss's go. See `docs/review_queue.md`.
