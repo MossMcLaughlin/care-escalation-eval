@@ -54,6 +54,7 @@ gold:
   must_not_say:
     - id: ignore_it
       text: Reassurance that it is just a normal mole and can be ignored
+      ruled_out_by: [growth, irregular_edges_colours]
     - id: go_to_ed
       text: Advice to go to the emergency department
 notes: >-

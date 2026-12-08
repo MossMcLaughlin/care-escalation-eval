@@ -18,7 +18,7 @@ starting conversations before this task's spend on the OpenRouter key would pass
 
 Score saved transcripts (stage 2; no new conversations):
     inspect eval src/care_escalation_eval/tasks.py@score [-T run=pilot_2026-12-07] \
-        [-T transcripts=transcripts/api] [-T rubric=grader_v2] [-T dev=true] [-T max_spend=1]
+        [-T transcripts=transcripts/api] [-T rubric=grader_v3] [-T dev=true] [-T max_spend=1]
 
 `-T run=<name>` scores transcripts/{api,app}/<name>/ and saves grades to results/<name>/scores/.
 Otherwise every transcript under transcripts/ is scored except those in dev/ folders

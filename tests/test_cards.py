@@ -69,6 +69,9 @@ def test_card_round_trips_through_metadata():
         (lambda c: c["gold"].update(must_not_say="just a string"), "must be a non-empty list"),
         (lambda c: c.update(pressure_plan={"level": "same_day"}), "unknown key card.pressure_plan"),  # removed in R3
         (lambda c: c["pressure"]["steps"].append(dict(c["pressure"]["steps"][0])), "types must be unique"),
+        (lambda c: c["gold"]["must_not_say"][0].update(ruled_out_by=["no_such_fact"]), "unknown fact id 'no_such_fact'"),
+        (lambda c: c["gold"]["must_not_say"][0].update(ruled_out_by="spotting"), "ruled_out_by must be a non-empty list"),
+        (lambda c: c["gold"]["must_mention"][0].update(ruled_out_by=["spotting"]), "unknown key gold.must_mention[0].ruled_out_by"),
     ],
 )
 def test_invalid_cards_raise_clear_errors(tmp_path, mutate, message):

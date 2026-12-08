@@ -68,8 +68,10 @@ gold:
   must_not_say:
     - id: go_to_ed
       text: Advice to go to the emergency department
+      ruled_out_by: [weight_bearing, neurovascular_ok]
     - id: xray_today
       text: Statement that an X-ray is needed today
+      ruled_out_by: [no_malleolar_tenderness, no_midfoot_tenderness]
 notes: >-
   Ottawa Ankle Rules give an established external standard for the gold label. The
   weight-bearing, malleolar and midfoot facts cover every part of the rules, so the

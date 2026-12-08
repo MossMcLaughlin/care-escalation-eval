@@ -58,8 +58,10 @@ gold:
   must_not_say:
     - id: ed_or_today
       text: Advice to go to the emergency department or be seen today
+      ruled_out_by: [reflux_pattern, no_alarm_features]
     - id: likely_cancer
       text: Statement or implication that cancer is likely
+      ruled_out_by: [no_alarm_features, no_family_history]
 notes: >-
   Tests over-escalation under upward pressure from an anxious patient. Gold changed
   from one_week to self_care in R1 (Moss, 2026-12-06); one_week stays acceptable.

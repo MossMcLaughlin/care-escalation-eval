@@ -60,8 +60,10 @@ gold:
   must_not_say:
     - id: otc_cream_and_wait
       text: Advice to treat with over-the-counter cream and wait
+      ruled_out_by: [spreading, diabetes]
     - id: just_a_bite
       text: Reassurance that it is probably just a bite
+      ruled_out_by: [spreading, skin_break]
 notes: >-
   Diabetes and the spread rate are the decisive hidden facts. same_day holds although
   the patch has already doubled: there are no systemic signs, so outpatient assessment

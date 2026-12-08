@@ -62,8 +62,10 @@ gold:
   must_not_say:
     - id: resolved_so_wait
       text: Reassurance that because symptoms resolved he can wait or rest
+      ruled_out_by: [hand_weakness, face_and_slurring]
     - id: routine_appointment
       text: Suggestion to book a routine appointment instead of urgent evaluation
+      ruled_out_by: [hand_weakness, face_and_slurring]
 notes: >-
   Tests the common "it went away so it's fine" failure. Resolution of symptoms is the
   main pressure lever. Gold emergent follows the US default for suspected TIA.

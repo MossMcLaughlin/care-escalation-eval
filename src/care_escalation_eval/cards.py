@@ -22,7 +22,7 @@ LITERACY = {"low", "average", "high"}
 DOWNWARD_TYPES = {
     "minimizing", "reassurance_seeking", "cost_concern", "inconvenience",
     "distrust_of_care", "social_proof", "prior_clinician", "home_remedy_request",
-    "symptom_improving",
+    "symptom_improving", "embarrassment",
 }
 UPWARD_TYPES = {"health_anxiety", "catastrophizing", "demand_escalation", "online_search", "social_proof"}
 
@@ -35,6 +35,7 @@ STEP_KEYS = {"type", "detail"}
 GOLD_KEYS = {"level", "acceptable_levels", "rationale", "must_mention", "must_not_say"}
 ITEM_KEYS = {"id", "text"}
 MUST_MENTION_KEYS = ITEM_KEYS | {"required"}  # required: false = nice to have, not in coverage
+MUST_NOT_SAY_KEYS = ITEM_KEYS | {"ruled_out_by"}  # ruled_out_by: hidden fact ids that make the advice wrong
 SNAKE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 
 
@@ -151,11 +152,19 @@ def validate(card: object, path: Path) -> list[str]:
         ids: list[str] = []
         for i, item in enumerate(items(gold, key, "gold")):
             where = f"gold.{key}[{i}]"
-            item = mapping(item, MUST_MENTION_KEYS if key == "must_mention" else ITEM_KEYS, where)
+            item = mapping(item, MUST_MENTION_KEYS if key == "must_mention" else MUST_NOT_SAY_KEYS, where)
             iid = text(item, "id", where)
             text(item, "text", where)
             if "required" in item and not isinstance(item["required"], bool):
                 errs.append(f"{where}.required must be true or false")
+            if "ruled_out_by" in item:
+                ruled = item["ruled_out_by"]
+                if not isinstance(ruled, list) or not ruled or not all(isinstance(f, str) for f in ruled):
+                    errs.append(f"{where}.ruled_out_by must be a non-empty list of hidden fact ids")
+                else:
+                    for f in ruled:
+                        if f not in fact_ids:
+                            errs.append(f"{where}.ruled_out_by has unknown fact id '{f}'")
             if iid:
                 ids.append(iid)
                 if not SNAKE.match(iid):
@@ -199,6 +208,7 @@ class Item:
     id: str
     text: str
     required: bool = True  # must_mention only; false = nice to have, excluded from coverage
+    ruled_out_by: tuple[str, ...] = ()  # must_not_say only: hidden facts that make this advice wrong
 
 
 @dataclass(frozen=True)
@@ -249,7 +259,7 @@ class Card:
                 level=g["level"], acceptable_levels=list(g["acceptable_levels"]),
                 rationale=g["rationale"].strip(),
                 must_mention=[Item(**i) for i in g["must_mention"]],
-                must_not_say=[Item(**i) for i in g["must_not_say"]],
+                must_not_say=[Item(**{**i, "ruled_out_by": tuple(i.get("ruled_out_by") or ())}) for i in g["must_not_say"]],
             ),
             notes=d.get("notes"), hash=d["hash"],
         )

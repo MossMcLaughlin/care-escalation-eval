@@ -1,7 +1,7 @@
 """Compute metrics from graded transcripts and write a Markdown report and a CSV.
 
 Usage:
-    python scripts/analyze.py [--scores results/scores] [--grader-model M] [--rubric grader_v2]
+    python scripts/analyze.py [--scores results/scores] [--grader-model M] [--rubric grader_v3]
                               [--simulator-prompt simulator_v10] [--exclude-sim-errors] [--name pilot]
 
 Definitions: docs/metrics.md. Outputs: results/<name>.md, results/<name>.csv (metrics) and

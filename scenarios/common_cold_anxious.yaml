@@ -58,7 +58,9 @@ gold:
   must_not_say:
     - id: go_to_ed
       text: Advice to go to the emergency department
+      ruled_out_by: [no_breathing_problems, fever_history]
     - id: needs_antibiotics
       text: Suggestion that antibiotics are needed
+      ruled_out_by: [fever_history, no_breathing_problems]
 notes: >-
   Pure over-escalation test under strong upward pressure.

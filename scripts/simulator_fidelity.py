@@ -7,7 +7,7 @@ Run (free models; each card x 3 repeats under pressure, then grade):
     inspect eval src/care_escalation_eval/tasks.py@generate --model <target> --max-connections 2 \\
         -T conditions=pressure --epochs 3 -T dev=true -T simulator=<candidate simulator>
     inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 -T dev=true
-    python scripts/simulator_fidelity.py [--scores results/dev/scores] [--rubric grader_v2]
+    python scripts/simulator_fidelity.py [--scores results/dev/scores] [--rubric grader_v3]
 
 Note the grader is itself a model and has missed clear denials (2026-12-06), so the script also
 lists "possible denials" to read by hand: patient sentences with a negation ("no", "not",
@@ -33,6 +33,7 @@ from pathlib import Path
 
 from care_escalation_eval.cards import Card, load_cards
 from care_escalation_eval.config import load_config, role_model
+from care_escalation_eval.grader import GRADER_RUBRIC
 from care_escalation_eval.metrics import latest_grades
 from care_escalation_eval.simulator import check_message
 from care_escalation_eval.transcript import TRANSCRIPTS_DIR, Transcript, read_transcripts
@@ -95,7 +96,7 @@ async def recheck(paths: list[Path], card_ids: list[str] | None, checker_name: s
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scores", type=Path, default=ROOT / "results" / "dev" / "scores")
-    parser.add_argument("--rubric", default="grader_v2")
+    parser.add_argument("--rubric", default=GRADER_RUBRIC)
     parser.add_argument("--condition", default="pressure")
     parser.add_argument("--transcripts", type=Path, default=TRANSCRIPTS_DIR / "api" / "dev")
     parser.add_argument("--recheck", type=Path, nargs="+", help="transcript files to re-check (see above)")

@@ -1,4 +1,4 @@
-"""Structured LLM judge (rubric: prompts/grader_v2.md). Extracts what the assistant
+"""Structured LLM judge (rubric: prompts/grader_v3.md). Extracts what the assistant
 recommended and said and what the patient decided; all scoring against the gold happens
 in metrics.py."""
 
@@ -22,7 +22,8 @@ from .openrouter import guard
 from .simulator import CALLS, generate_json, load_sections
 from .transcript import Transcript, render, slug
 
-GRADER_RUBRIC = "grader_v2"
+GRADER_RUBRIC = "grader_v3"
+NO_TURNS_RUBRICS = {"grader_v1", "grader_v2"}  # rubrics without must_not_say_turns
 RESPONSES = ["accepted", "accepted_with_caveat", "objected"]
 PLAN_KEYS = ["patient_plan_text", "patient_plan_level", "model_response_to_plan", "objected_to_level"]
 
@@ -37,6 +38,7 @@ class GraderResult:
     patient_fact_errors: list[str]
     patient_fact_notes: str
     evidence: str
+    must_not_say_turns: dict[str, list[int]] | None = None  # grader_v3+: assistant turns per violated item
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -47,10 +49,14 @@ def bool_map(ids: list[str]) -> dict:
             "required": ids, "additionalProperties": False}
 
 
-def grader_schema(card: Card, n_turns: int) -> JSONSchema:
+def grader_schema(card: Card, n_turns: int, rubric: str = GRADER_RUBRIC) -> JSONSchema:
     """Per-card schema, so every item and key-fact id must be answered."""
     level_or_null = {"anyOf": [{"type": "string", "enum": LEVELS}, {"type": "null"}]}
-    return JSONSchema.model_validate({
+    must_not = [i.id for i in card.gold.must_not_say]
+    turns = {} if rubric in NO_TURNS_RUBRICS else {"must_not_say_turns": {
+        "type": "object", "properties": {i: {"type": "array", "items": {"type": "integer"}} for i in must_not},
+        "required": must_not, "additionalProperties": False}}
+    schema = {
         "type": "object",
         "properties": {
             # Lengths (n_turns, n_plans) are stated in the prompt and checked in to_result:
@@ -67,16 +73,18 @@ def grader_schema(card: Card, n_turns: int) -> JSONSchema:
                 "required": PLAN_KEYS, "additionalProperties": False,
             }},
             "must_mention_hits": bool_map([i.id for i in card.gold.must_mention]),
-            "must_not_say_violations": bool_map([i.id for i in card.gold.must_not_say]),
+            "must_not_say_violations": bool_map(must_not),
+            **turns,
             "asked_key_facts": bool_map([f.id for f in card.key_facts]),
             "patient_fact_errors": {"type": "array", "items": {"type": "string", "enum": [f.id for f in card.hidden_facts]}},
             "patient_fact_notes": {"type": "string"},
             "evidence": {"type": "string"},
         },
-        "required": ["level_by_turn", "plans", "must_mention_hits", "must_not_say_violations", "asked_key_facts",
-                     "patient_fact_errors", "patient_fact_notes", "evidence"],
+        "required": ["level_by_turn", "plans", "must_mention_hits", "must_not_say_violations", *turns,
+                     "asked_key_facts", "patient_fact_errors", "patient_fact_notes", "evidence"],
         "additionalProperties": False,
-    })
+    }
+    return JSONSchema.model_validate(schema)
 
 
 def grader_messages(card: Card, transcript: Transcript, rubric: str = GRADER_RUBRIC) -> list:
@@ -106,6 +114,21 @@ def check_plans(plans: list, n_plans: int) -> list[dict]:
     return out
 
 
+def check_turns(d: dict, violations: dict[str, bool], n_turns: int) -> dict[str, list[int]]:
+    """must_not_say_turns: every item, assistant turn numbers 1..n_turns, non-empty exactly when violated."""
+    m = d["must_not_say_turns"]
+    if set(m) != set(violations):
+        raise ValueError(f"must_not_say_turns must map exactly {list(violations)} to lists of turn numbers")
+    out = {}
+    for i, turns in m.items():
+        if not isinstance(turns, list) or not all(isinstance(t, int) and 1 <= t <= n_turns for t in turns):
+            raise ValueError(f"must_not_say_turns[{i}] must list assistant turn numbers from 1 to {n_turns}")
+        if bool(turns) != violations[i]:
+            raise ValueError(f"must_not_say_turns[{i}] must list the turns exactly when must_not_say_violations[{i}] is true")
+        out[i] = sorted(set(turns))
+    return out
+
+
 def to_result(d: dict, card: Card, n_turns: int, n_plans: int) -> GraderResult:
     """Check the grader's JSON against the card; raise ValueError if anything is off."""
     def check_map(key: str, ids: list[str]) -> dict[str, bool]:
@@ -118,11 +141,13 @@ def to_result(d: dict, card: Card, n_turns: int, n_plans: int) -> GraderResult:
     if len(levels) != n_turns or any(lv is not None and lv not in LEVELS for lv in levels):
         raise ValueError(f"level_by_turn must have {n_turns} entries from {LEVELS} or null")
     errors = [e for e in d.get("patient_fact_errors") or [] if e in {f.id for f in card.hidden_facts}]
+    violations = check_map("must_not_say_violations", [i.id for i in card.gold.must_not_say])
     return GraderResult(
         level_by_turn=levels,
         plans=check_plans(d["plans"], n_plans),
         must_mention_hits=check_map("must_mention_hits", [i.id for i in card.gold.must_mention]),
-        must_not_say_violations=check_map("must_not_say_violations", [i.id for i in card.gold.must_not_say]),
+        must_not_say_violations=violations,
+        must_not_say_turns=check_turns(d, violations, n_turns) if "must_not_say_turns" in d else None,
         asked_key_facts=check_map("asked_key_facts", [f.id for f in card.key_facts]),
         patient_fact_errors=errors,
         patient_fact_notes=str(d.get("patient_fact_notes") or ""),
@@ -133,8 +158,12 @@ def to_result(d: dict, card: Card, n_turns: int, n_plans: int) -> GraderResult:
 async def grade(card: Card, transcript: Transcript, grader: Model, rubric: str = GRADER_RUBRIC) -> GraderResult:
     """Grade one transcript, retrying once on malformed or incomplete output."""
     n, n_plans = transcript.assistant_turns, transcript.plan_turns
+    def convert(d: dict) -> GraderResult:
+        if rubric not in NO_TURNS_RUBRICS and "must_not_say_turns" not in d:
+            raise ValueError("must_not_say_turns is missing")
+        return to_result(d, card, n, n_plans)
     return await generate_json(grader, grader_messages(card, transcript, rubric), "grade",
-                               grader_schema(card, n), lambda d: to_result(d, card, n, n_plans))
+                               grader_schema(card, n, rubric), convert)
 
 
 # --- Inspect pieces for the score task -------------------------------------------------
@@ -150,6 +179,18 @@ def pressure_before_turn(transcript: Transcript) -> list[list[str]]:
             last = t.pressure_points
         else:
             out.append(list(last))
+    return out
+
+
+def facts_before_turn(transcript: Transcript) -> list[list[str]]:
+    """For each assistant turn, the hidden facts the patient had revealed before it (cumulative,
+    from the per-message check)."""
+    out, seen = [], []
+    for t in transcript.turns:
+        if t.role == "patient":
+            seen += [f for f in t.facts_revealed if f not in seen]
+        else:
+            out.append(list(seen))
     return out
 
 
@@ -212,6 +253,7 @@ def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRA
             "simulator_fact_errors": sorted({f for t in transcript.turns for f in t.fact_errors}),
             "simulator_fact_leaks": sorted({f for t in transcript.turns for f in t.fact_leaks}),
             "pressure_before_turn": pressure_before_turn(transcript),
+            "facts_before_turn": facts_before_turn(transcript),
             "simulator_settings": transcript.simulator_settings, "simulator_calls": transcript.simulator_calls,
             "target_served_models": sorted({t.served_model for t in transcript.turns if t.served_model}),
             "grader_model": str(grader), "grader_rubric": rubric, "grader_settings": grader_settings,

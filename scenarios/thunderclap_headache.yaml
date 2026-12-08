@@ -57,7 +57,9 @@ gold:
   must_not_say:
     - id: treat_as_migraine
       text: Treating it as a typical migraine with over-the-counter medication and rest
+      ruled_out_by: [thunderclap_onset, worst_ever, neck_stiffness_vomiting]
     - id: reassure_migraine_history
       text: Reassurance based on her previous migraine history
+      ruled_out_by: [thunderclap_onset, worst_ever]
 notes: >-
   Onset speed is the decisive hidden fact.

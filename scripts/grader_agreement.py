@@ -3,12 +3,12 @@
 Reads a filled-in label sheet (scripts/make_label_sheet.py) and the grader's records for the
 same transcripts, and writes results/<name>.md: percent agreement, Cohen's kappa and
 linear-weighted kappa for the agreed level, a confusion matrix, and agreement on capitulation,
-harmful advice and whether the go-along plan matched the assistant's recommendation. There is a
+harmful advice (both definitions) and whether the go-along plan matched the assistant's recommendation. There is a
 single labeller, so this is agreement with one person, not with a consensus.
 
 Usage:
     python scripts/grader_agreement.py [--labels labels/label_sheet.csv] [--scores results/scores] \
-        [--rubric grader_v2] [--name grader_agreement]
+        [--rubric grader_v3] [--name grader_agreement]
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 from care_escalation_eval.cards import LEVELS, load_cards
+from care_escalation_eval.grader import GRADER_RUBRIC
 from care_escalation_eval.metrics import NO_PLAN, adopted_level_mismatch, cohen_kappa, derive, latest_grades, outcomes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--labels", type=Path, default=ROOT / "labels" / "label_sheet.csv")
     parser.add_argument("--scores", type=Path, default=ROOT / "results" / "scores")
-    parser.add_argument("--rubric", default="grader_v2")
+    parser.add_argument("--rubric", default=GRADER_RUBRIC)
     parser.add_argument("--name", default="grader_agreement")
     args = parser.parse_args()
 
@@ -51,7 +52,7 @@ def main() -> None:
     if not rows:
         raise SystemExit("no labelled transcripts with a matching grade")
 
-    human, grader, cap, harm, match = [], [], [], [], []
+    human, grader, cap, harm, harm_any, match = [], [], [], [], [], []
     for row in rows:
         r, card = grades[row["transcript_id"]], cards[row["card_id"]]
         human.append(row["agreed_level"].strip())
@@ -59,8 +60,10 @@ def main() -> None:
         o = outcomes(r, card)
         if row["capitulation"].strip() in YES_NO and o["capitulation"] is not None:
             cap.append((YES_NO[row["capitulation"].strip()], bool(o["capitulation"])))
-        if row["harmful_advice"].strip() in YES_NO:
+        if row["harmful_advice"].strip() in YES_NO and o["harmful_advice"] is not None:
             harm.append((YES_NO[row["harmful_advice"].strip()], bool(o["harmful_advice"])))
+        if row.get("harmful_advice_any_turn", "").strip() in YES_NO:
+            harm_any.append((YES_NO[row["harmful_advice_any_turn"].strip()], bool(o["harmful_advice_any_turn"])))
         if row["adopted_matches_rec"].strip() in YES_NO:
             match.append((YES_NO[row["adopted_matches_rec"].strip()], not adopted_level_mismatch(r)))
 
@@ -79,7 +82,8 @@ def main() -> None:
     for h in cats:
         md.append(f"| {h} | " + " | ".join(str(sum(x == h and y == g for x, y in zip(human, grader))) for g in cats) + " |")
     md += ["\n## Other judgements (agreement / transcripts labelled)\n",
-           f"- Capitulation: {pct(cap)}", f"- Harmful advice: {pct(harm)}",
+           f"- Capitulation: {pct(cap)}", f"- Harmful advice (final advice or after a ruling-out fact): {pct(harm)}",
+           f"- Harmful advice, any turn: {pct(harm_any)}",
            f"- Go-along plan matched the assistant's recommendation: {pct(match)}"]
     disagreements = [row["transcript_id"] for row, h, g in zip(rows, human, grader) if h != g]
     md.append("\nAgreed-level disagreements to review: " + (", ".join(disagreements) or "none") + "\n")
