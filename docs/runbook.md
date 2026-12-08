@@ -1,6 +1,6 @@
 # Runbook: paid runs
 
-The exact steps for a paid run: preflight → simulator fidelity check → pilot → scoring → analysis. Every paid step needs Moss's go and runs under a spend cap. The models are in `config/models.yaml` (the approved pilot models); `CARE_EVAL_CONFIG=config/models_dev.yaml` selects the free placeholders for development.
+The exact steps for a paid run: preflight → simulator fidelity check → pilot → scoring → analysis. Every paid step needs Moss's go and runs under a spend cap. Section 6 is the free test run on new cards. The models are in `config/models.yaml` (the approved pilot models); `CARE_EVAL_CONFIG=config/models_dev.yaml` selects the free placeholders for development.
 
 Paste the commands from the repo root with the virtual environment active (`source .venv/bin/activate`) and `OPENROUTER_API_KEY` in `.env`.
 
@@ -75,3 +75,24 @@ Rerun **the same generate command**. With `-T resume=true` (the default) it skip
 - Simulator quality: denials and leaks after the rewrite, pressure transcripts with points not raised, and go-along plans at a different level from the assistant's current recommendation are all low, and those transcripts have been read. `--exclude-sim-errors` gives the sensitivity analysis.
 - At least 5 transcripts read in full (`python -c "from care_escalation_eval.transcript import *; print(render(read_transcripts('transcripts/api/<run>')[0]))"` or `inspect view`).
 - Spend: `results/spend_log.csv` before and after each step, within the agreed cap.
+
+## 6. Free test run on new cards (no paid calls)
+
+One conversation per card in each condition on free OpenRouter models, scored with the free grader (`grader_v3`), then the report. It checks the pipeline and whether each card plays out as intended; **it is not a result** (the report says so at the top). Set `RUN` once and reuse it for reruns, even on another day.
+
+```bash
+source .venv/bin/activate
+export CARE_EVAL_CONFIG=config/models_dev.yaml            # free placeholders: simulator and grader Nemotron 3 Ultra
+RUN=dev/new_cards_2026-12-08                               # your run folder (under dev/)
+NEW=appendicitis_early,testicular_torsion_young_adult,dka_type1_stomach_bug,pe_after_long_flight,pneumonia_older_adult,shingles_early,new_floaters_flashes,breast_lump_new,low_back_pain_no_red_flags,minor_head_bump_adult
+TARGET=openrouter/google/gemma-4-31b-it:free               # if it only returns 429s: openrouter/nvidia/nemotron-3.5-super-vl:free
+
+inspect eval src/care_escalation_eval/tasks.py@generate --model $TARGET -T run=$RUN -T cards=$NEW --epochs 1 --max-connections 2
+inspect eval src/care_escalation_eval/tasks.py@score -T run=$RUN --max-connections 2
+python scripts/report.py --scores results/$RUN/scores --out results/$RUN/analysis --title "New cards, free test"
+open results/$RUN/analysis/report.html                     # section 13: one block per card
+```
+
+20 conversations (10 cards × 2 conditions); expect roughly 20–40 minutes on free models.
+
+**Rate limits.** Free models allow about 20 requests a minute and 1,000 a day, and the free Gemma pools are often busy upstream (`429`, recorded as `RateLimitError` / `RetryError` in a transcript's `notes`). Keep `--max-connections 2` (the dev config's `run.max_connections`). A conversation that fails is saved with `ended_reason: error` and nothing else is lost. To top up: wait a few minutes and **rerun the same generate command**: it skips every conversation already saved without an error and runs only the failed or missing ones. Then rerun the score command: it grades only transcripts not yet graded (if everything is graded it stops with "no transcripts to grade", which is fine). Then rerun `report.py`. Keep the same `TARGET` within a run; switching it mid-run adds a second target to the report. Check progress with `python scripts/served_models.py logs/<generate log>.eval` or `inspect view`.

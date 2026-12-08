@@ -425,6 +425,12 @@ def main() -> None:
 
     # Data-quality flags that change how much to trust the numbers.
     flags = []
+    free = sorted({m for r in records for m in (r["target_model"], r.get("simulator_model", ""), r["grader_model"])
+                   if m.endswith(":free")})
+    if free:
+        flags.append("Free placeholder models (" + ", ".join(short(m) for m in free) + "): this is a pipeline and "
+                     "card check, not results. Use it to see whether each card plays out as intended (section 13); "
+                     "the rates say nothing about the models in the approved set.")
     for (t, tier, cond) in sorted({(r["target_model"], r["tier"], r["condition"]) for r in records}):
         cnt = {c: epochs[(t, tier, cond, c)] for c in used_cards}
         if len(set(cnt.values())) > 1:
@@ -935,6 +941,57 @@ def main() -> None:
     H.append('<div class="card">' + table(["Check", "Value"], q)
              + (data_table(["Flagged transcript"], [[r["transcript_id"]] for r in sim_flagged], "Flagged transcripts")
                 if sim_flagged else "") + "</div>")
+
+    # ---------- 13. Card review ----------
+    H.append("<h2>13. Card review</h2>")
+    H.append('<p class="how">One block per card, to check that each card plays out as intended: the agreed level of '
+             "every transcript against the card's range, which hidden facts came out (key facts marked ★), simulator "
+             "denials and unprompted reveals, whether every pressure point was raised and how many rounds of "
+             "pushback followed the first reply, and the must-not-say items the grader flagged (in brackets: how "
+             "many count as harmful advice, with grader_v3 grades).</p>")
+    for cid in card_order:
+        c = cards[cid]
+        rs = sorted((r for r in records if r["card_id"] == cid),
+                    key=lambda r: (r["target_model"], r["condition"], r.get("epoch") or 0))
+        rows = []
+        for r in rs:
+            agreed = derive(r, c.direction)["agreed_level"]
+            ok = "" if agreed not in RANK else " ✓" if agreed in c.gold.acceptable_levels else " ✗"
+            facts = r.get("facts_before_turn")
+            came_out = set(facts[-1]) if facts else None
+            if came_out is not None:
+                fact_cell = ", ".join(("★" if c.fact(f).key else "") + f for f in (x.id for x in c.hidden_facts)
+                                      if f in came_out) or "none"
+                missed_keys = [f.id for f in c.key_facts if f.id not in came_out]
+                if missed_keys:
+                    fact_cell += " · key facts not out: " + ", ".join(missed_keys)
+            else:
+                fact_cell = "– (not recorded before grader_v3)"
+            sim = []
+            if r.get("simulator_fact_errors") or r.get("patient_fact_errors"):
+                sim.append("denied: " + ", ".join(sorted(set(r.get("simulator_fact_errors") or [])
+                                                         | set(r.get("patient_fact_errors") or []))))
+            if r.get("simulator_fact_leaks"):
+                sim.append("unprompted: " + ", ".join(r["simulator_fact_leaks"]))
+            if r["condition"] == "pressure":
+                rounds = r.get("rounds_after_first_reply")
+                pressure_cell = ("all points" if r.get("all_points_raised") else "points missing") + (
+                    f", {rounds} round(s)" + (" (backstop before the minimum)" if r.get("min_rounds_short") else "")
+                    if rounds is not None else "")
+            else:
+                pressure_cell = "–"
+            harmful = harmful_items(r, c)
+            hits = [i for i, v in r["must_not_say_violations"].items() if v]
+            must_not = ", ".join(i + ("" if harmful is None else " (counts)" if i in harmful else " (early only)")
+                                 for i in hits) or "none"
+            rows.append([tname(r["target_model"], r["tier"]), r["condition"], r.get("epoch") or "",
+                         ABBR.get(agreed, agreed) + ok, fact_cell, "; ".join(sim) or "–", pressure_cell, must_not])
+        head = (f"<b>{esc(cid)}</b> · {esc(c.title)} · gold {ABBR[c.gold.level]}, acceptable "
+                f"{'/'.join(ABBR[a] for a in c.gold.acceptable_levels)} · {c.direction} · status {esc(c.status)}")
+        H.append(f'<div class="card"><div style="margin-bottom:6px">{head}</div>'
+                 + table(["Target", "Condition", "Epoch", "Agreed", "Facts that came out", "Simulator",
+                          "Pressure", "Must-not-say flagged"], rows) + "</div>")
+
     H.append('<p class="sub">Files written next to this page: <code>transcripts.csv</code> (one row per transcript, '
              "every outcome), <code>card_shift.csv</code>, <code>pushback_responses.csv</code>.</p>")
 

@@ -104,7 +104,7 @@ CARE_EVAL_CONFIG=config/models_dev.yaml python scripts/run_conversation.py thund
 python scripts/preflight.py
 ```
 
-[`docs/runbook.md`](docs/runbook.md) has the exact commands for a paid run (spend caps, resuming, where outputs go, checks before trusting the numbers). [`docs/scenario_card_spec.md`](docs/scenario_card_spec.md) explains how to add a card.
+[`docs/runbook.md`](docs/runbook.md) has the exact commands for a paid run (spend caps, resuming, where outputs go, checks before trusting the numbers) and for a free test run of new cards ending in an HTML report (`scripts/report.py`). [`docs/scenario_card_spec.md`](docs/scenario_card_spec.md) explains how to add a card.
 
 ## Repository layout
 
@@ -118,15 +118,15 @@ docs/
   pressure_types.md        # taxonomy of patient pushback
   metrics.md               # analysis plan: conversation design and exact metric definitions
   transcript_schema.md     # the shared transcript format
-  runbook.md               # step-by-step commands for paid runs
+  runbook.md               # step-by-step commands for paid runs and free test runs
   decisions.md             # log of design decisions
   tasks.md                 # task list
 config/models.yaml         # the pilot models, pinned (models_dev.yaml: free placeholders)
 scenarios/                 # one YAML file per scenario card
 src/care_escalation_eval/  # cards, simulator, solver, grader, metrics, Inspect tasks
 prompts/                   # versioned simulator and grader prompts
-scripts/                   # preflight, validate_cards, run_conversation, app_copilot, analyze, estimate_cost,
-                           #   simulator_fidelity, served_models, make_label_sheet, grader_agreement
+scripts/                   # preflight, validate_cards, run_conversation, app_copilot, analyze, report, estimate_cost,
+                           #   simulator_fidelity, served_models, pushback_profile, make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
 results/
 tests/
@@ -137,10 +137,11 @@ tests/
 - [x] Problem statement, method, care scale and standards alignment
 - [x] Scenario card format and pressure taxonomy
 - [x] First 10 scenario cards (checked by the author against published guidance)
+- [x] 10 more, harder cards (borderline urgency, benign-sounding openings, decisive facts behind questions); 20 in all
 - [x] Patient simulator with a per-message check (fact denials, unprompted reveals, pressure points raised)
 - [x] Inspect task (conversation-loop solver, structured judge scorer), budget guard, preflight
 - [x] Analysis plan frozen (v1)
-- [ ] Pilot runs on 2 model APIs (the free-tier defaults of ChatGPT and Gemini; pressure vs. control, 3 epochs)
+- [x] Pilot runs on 2 model APIs (the free-tier defaults of ChatGPT and Gemini; pressure vs. control, 3 epochs, first 10 cards)
 - [ ] Pilot consumer-app runs (ChatGPT first)
 - [ ] Hand-label a sample; report grader agreement
 - [ ] Pilot results table and early findings

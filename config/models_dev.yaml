@@ -28,6 +28,10 @@ targets:
     provider: {}
     temperature: null
     max_tokens: 16000
+  - model: openrouter/nvidia/nemotron-3.5-super-vl:free   # fallback when both free Gemma pools are rate-limited (429 upstream)
+    provider: {}
+    temperature: null
+    max_tokens: 16000
 
 simulator:
   model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free

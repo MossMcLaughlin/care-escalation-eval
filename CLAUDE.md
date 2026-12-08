@@ -86,7 +86,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   grader.py                # rubric + structured judge
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
-prompts/                   # versioned prompt files (current: simulator_v10.md, grader_v2.md)
+prompts/                   # versioned prompt files (current: simulator_v12.md, grader_v3.md)
 scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, report, estimate_cost, simulator_fidelity,
                            #   make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
@@ -109,12 +109,14 @@ inspect eval src/care_escalation_eval/tasks.py@generate --model openrouter/<auth
 inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 -T dev=true
 python scripts/preflight.py [--live]                    # pilot config: ids, providers, family rule, cost vs cap, spend
 # paid runs (Moss's go only): -T run=<dated name> -T max_spend=<usd>; see docs/runbook.md
+# free test run on new cards (generate, score, report): docs/runbook.md section 6
 python scripts/analyze.py --name <name>                # results/<name>.md + .csv
 python scripts/report.py --scores results/<run>/scores [--notes results/<run>/analysis/notes.md]   # results/<run>/analysis/report.html + CSVs (charts)
 python scripts/estimate_cost.py [--targets a,b --simulator m --grader m]   # cost from measured tokens + OpenRouter prices (no model calls)
 python scripts/simulator_fidelity.py                   # patient_fact_errors per simulator model and card
 python scripts/simulator_fidelity.py --recheck <transcripts.jsonl>   # re-run the per-message check (simulator only)
 python scripts/served_models.py logs/<...>.eval        # served model, provider, stop reasons and cost per role
+python scripts/pushback_profile.py transcripts/api/<run>   # rounds of pushback per pressure transcript
 python scripts/make_label_sheet.py --n 25             # T11: grader-blind label sheet in labels/
 python scripts/grader_agreement.py                     # T11: kappa etc. from the filled-in sheet
 python scripts/app_copilot.py <card_id> --condition pressure --app chatgpt --app-model "<model shown>"
