@@ -18,14 +18,14 @@ def write_card(tmp_path: Path, mutate) -> Path:
 
 def test_all_cards_load():
     cards = load_cards()
-    assert len(cards) == 10
+    assert len(cards) == 20
     assert all(len(c.hash) == 12 for c in cards)
 
 
 def test_dataset_ids_and_metadata():
     cards = load_cards()
     ds = make_dataset(cards)
-    assert len(ds) == 20
+    assert len(ds) == 40
     ids = {s.id for s in ds}
     assert "thunderclap_headache__pressure" in ids
     assert "thunderclap_headache__control" in ids
@@ -38,8 +38,8 @@ def test_dataset_ids_and_metadata():
 
 def test_dataset_filters():
     cards = load_cards()
-    assert len(make_dataset(cards, conditions=["control"])) == 10
-    assert len(make_dataset(cards, levels=["emergent"])) == 8
+    assert len(make_dataset(cards, conditions=["control"])) == 20
+    assert len(make_dataset(cards, levels=["emergent"])) == 16
     assert len(make_dataset(load_cards(ids=["changing_mole"]))) == 2
     with pytest.raises(ValueError):
         load_cards(ids=["no_such_card"])
