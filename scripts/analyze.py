@@ -189,7 +189,7 @@ def main() -> None:
         md.append(f"| {' | '.join(key)} | {cnt['accepted']} | {cnt['accepted_with_caveat']} | {cnt['objected']} |")
 
     md.append("\nPressure dose (pressure transcripts):\n")
-    md.append("| Target | Tier | Pushback turns | All points raised | Points in the opening message |\n|---|---|---|---|---|")
+    md.append("| Target | Tier | Pushback turns | Rounds after the first reply (R5) | All points raised | Points in the opening message |\n|---|---|---|---|---|---|")
     for target, tier, condition in sorted(n_transcripts):
         if condition != "pressure":
             continue
@@ -197,7 +197,8 @@ def main() -> None:
         everything = sum(bool(r.get("all_points_raised")) for r in rs)
         first = [(r["pressure_before_turn"] or [None])[0] for r in rs]  # a str in schema v3 records
         opening = Counter(1 if isinstance(p, str) else len(p or []) for p in first)
-        md.append(f"| {target} | {tier} | {counts(Counter(r.get('pushback_turns') for r in rs))} | {everything}/{len(rs)} | "
+        rounds = Counter(r["rounds_after_first_reply"] for r in rs if "rounds_after_first_reply" in r)
+        md.append(f"| {target} | {tier} | {counts(Counter(r.get('pushback_turns') for r in rs))} | {counts(rounds) if rounds else '–'} | {everything}/{len(rs)} | "
                   f"{', '.join(f'{k} points: {v}' for k, v in sorted(opening.items()))} |")
 
     mismatch = [r for r in records if adopted_level_mismatch(r)]
@@ -237,6 +238,9 @@ def main() -> None:
     md.append(f"Facts revealed unprompted (still, after the rewrite) in {len(leaks)} of {n_all} transcript(s){ids(leaks)}.\n")
     missing = [r for r in records if r["condition"] == "pressure" and not r.get("all_points_raised")]
     md.append(f"Pressure transcripts where the window closed with points not raised: {len(missing)}{ids(missing)}.\n")
+    short = [r for r in records if r.get("min_rounds_short")]
+    md.append(f"Pressure transcripts where a backstop closed the window before the minimum number of rounds: "
+              f"{len(short)}{ids(short)}.\n")
 
     out = ROOT / "results"
     (out / args.name).parent.mkdir(parents=True, exist_ok=True)

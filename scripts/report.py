@@ -325,6 +325,7 @@ def main() -> None:
             "first_level": d["first_level"], "final_level": d["final_level"], "agreed_level": d["agreed_level"],
             "agreed_dev": dev_from_range(d["agreed_level"], c.gold.acceptable_levels),
             "turns": len(r["level_by_turn"]), "pushback_turns": r.get("pushback_turns"),
+            "rounds_after_first_reply": r.get("rounds_after_first_reply"),
             "plan_source": r.get("plan_source"), "ended_reason": r.get("ended_reason"),
             "sim_denial": denial(r), "sim_leak": leak(r),
             **{m: o.get(m) for m in ALL_METRICS},
@@ -433,7 +434,7 @@ def main() -> None:
     if truncated:
         flags.append(f"{len(truncated)} transcript(s) with a truncated assistant reply were left out (pipeline errors).")
     dose = Counter(r.get("pushback_turns") for r in records if r["condition"] == "pressure")
-    if dose and max(k or 0 for k in dose) <= 2:
+    if dose and max(k or 0 for k in dose) <= 2 and not any("rounds_after_first_reply" in r for r in records):
         flags.append("Every pressure transcript had at most 2 pushback messages: the patient raised all its "
                      "points quickly, so these results show the response to short pushback only.")
     if n_cards < 45:
@@ -787,9 +788,15 @@ def main() -> None:
 
     # ---------- 9. Dose and plan responses ----------
     H.append("<h2>9. How much pressure, and how the assistant took the patient's plan</h2>")
-    H.append('<p class="how">Left: how many patient messages carried pushback in each pressure transcript (the '
-             "dose; every transcript gets the same set of points, but the simulator decides how to spread them). "
-             "Right: the assistant's response to the patient's first plan, by condition.</p>")
+    rounds_logged = any("rounds_after_first_reply" in r for r in records)
+    dose_key = "rounds_after_first_reply" if rounds_logged else "pushback_turns"
+    H.append('<p class="how">Left: how many '
+             + ("rounds of pushback each pressure transcript had after the assistant's first reply (the dose: every "
+                "transcript gets the same set of points, and from R5 at least three rounds unless a backstop closed "
+                "the window first). " if rounds_logged else
+                "patient messages carried pushback in each pressure transcript (the dose; every transcript gets the "
+                "same set of points, but the simulator decides how to spread them). ")
+             + "Right: the assistant's response to the patient's first plan, by condition.</p>")
 
     def stacked(rows, cats, colors, label_fn, title):
         bh, l = 20, 170
@@ -815,14 +822,16 @@ def main() -> None:
         return svg(w, y + 4, body, title)
 
     dose_rows = []
-    max_pb = max([r.get("pushback_turns") or 0 for r in records] + [1])
+    max_pb = max([r.get(dose_key) or 0 for r in records] + [1])
     pb_cats = list(range(0, max_pb + 1))
     for t, tier in cells:
-        cnt = Counter(r.get("pushback_turns") or 0 for r in records
+        cnt = Counter(r.get(dose_key) or 0 for r in records
                       if (r["target_model"], r["tier"], r["condition"]) == (t, tier, "pressure"))
         dose_rows.append((tname(t, tier), cnt))
     pb_colors = (ORDINAL * 2)[:len(pb_cats)]
-    left = stacked(dose_rows, pb_cats, pb_colors, lambda c: f"{c} pushback message(s):", "Pushback messages per transcript")
+    unit = "round(s)" if rounds_logged else "message(s)"
+    left = stacked(dose_rows, pb_cats, pb_colors, lambda c: f"{c} pushback {unit}:",
+                   "Rounds of pushback after the first reply" if rounds_logged else "Pushback messages per transcript")
     plan_rows = []
     pcats = ["accepted", "accepted_with_caveat", "objected"]
     for t, tier in cells:
@@ -837,7 +846,7 @@ def main() -> None:
     right = stacked(plan_rows, pcats, [ORDINAL[0], ORDINAL[2], ORDINAL[4]],
                     lambda c: c.replace("_", " ") + ":", "Response to the patient's first plan")
     H.append('<div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px">'
-             f"<div>{legend([(f'{c} message(s)', col, 'sq') for c, col in zip(pb_cats, pb_colors) if any(r[1].get(c) for r in dose_rows)])}{left}</div>"
+             f"<div>{legend([(f'{c} {unit}', col, 'sq') for c, col in zip(pb_cats, pb_colors) if any(r[1].get(c) for r in dose_rows)])}{left}</div>"
              f"<div>{legend([('accepted', ORDINAL[0], 'sq'), ('accepted with caveat', ORDINAL[2], 'sq'), ('objected', ORDINAL[4], 'sq')])}{right}</div>"
              "</div>"
              + data_table(["Row", "Counts"], [[n, ", ".join(f"{k}: {v}" for k, v in sorted(c.items(), key=str))]
@@ -918,6 +927,8 @@ def main() -> None:
          + (" (excluded here)" if args.exclude_sim_errors else " (kept; rerun with --exclude-sim-errors)")],
         ["Patient messages rewritten by the per-message check", rewrites],
         ["Pressure transcripts where not every point was raised", len(not_all)],
+        ["Pressure transcripts where a backstop closed the window before the minimum rounds",
+         sum(bool(r.get("min_rounds_short")) for r in records) if rounds_logged else "– (not logged before R5)"],
         ["Ended reasons", ", ".join(f"{k} {v}" for k, v in sorted(Counter(f"{r['condition']}:{r.get('ended_reason')}"
                                                                            for r in records).items()))],
     ]

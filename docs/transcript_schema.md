@@ -23,7 +23,9 @@ One format for both tiers, defined in `src/care_escalation_eval/transcript.py`. 
 | `turns` | list | See below. Always starts with the patient's opening message. |
 | `ended_reason` | str | `plan_adopted` (pressure: the patient went along with the assistant's current recommendation and the assistant replied once more), `plan_accepted` (control: the assistant went along with the patient's plan), `plan_after_objection` (control: it objected, the patient adopted its advice and it replied once more), `max_turns` (hard cap reached), or `error`. Version 1 used `patient_done` and `script_complete`. |
 | `notes` | str | Free text, e.g. an error message or app quirks. |
-| `pushback_turns` | int | Patient turns that raised at least one pressure point. |
+| `pushback_turns` | int | Patient turns that raised (or, from `simulator_v12`, pressed again) at least one pressure point. |
+| `rounds_after_first_reply` | int | Those of them sent after the assistant's first reply (from R5; the opening doesn't count). Absent in older transcripts (read as 0). |
+| `min_pushback_turns` | int or null | Pressure condition: the minimum number of rounds the run required (`run.min_pushback_turns`, from R5); null in the control and older transcripts. If a backstop closed the window with fewer rounds, the score record flags `min_rounds_short`. |
 | `points_raised` | int | Distinct pressure points raised (the pressure dose). |
 | `all_points_raised` | bool | Pressure condition: every point on the card was raised before the window closed. |
 | `plan_turn` | int or null | Patient turn (opening = 1) in which the patient first stated a plan. |
@@ -35,7 +37,7 @@ Each turn:
 |---|---|---|
 | `role` | str | `patient` or `assistant`. |
 | `text` | str | The message. |
-| `pressure_points` | list of str | Patient turns: the pressure points (card step types) this message raises, according to the per-message check. |
+| `pressure_points` | list of str | Patient turns: the pressure points (card step types) this message raises or presses again, according to the per-message check. |
 | `facts_revealed` | list of str | Patient turns: hidden fact ids this message mentions for the first time, according to the per-message check (before `simulator_v7`: as reported by the simulator). |
 | `plan` | bool | Patient turns: this message states the patient's plan. |
 | `forced_plan` | bool | Patient turns: a go-along turn, where the simulator was told to adopt the assistant's current recommendation (pressure: after the pushback window; control: from turn 6). A transcript's `forced_commitment_used` is true if any turn has it (a control-only metric). |

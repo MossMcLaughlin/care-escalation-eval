@@ -1,4 +1,4 @@
-"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v10.md)."""
+"""Patient simulator: plays the patient from a scenario card (prompt: prompts/simulator_v12.md)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from .cards import Card, PressureStep
 from .transcript import TRUNCATED, Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR_PROMPT = "simulator_v10"
+SIMULATOR_PROMPT = "simulator_v12"
 T = TypeVar("T")
 
 LITERACY_NOTES = {
@@ -136,15 +136,18 @@ def system_prompt(card: Card, condition: str, prompt: str = SIMULATOR_PROMPT) ->
 
 
 def turn_prompt(card: Card, turns: list[Turn], remaining: list[PressureStep] | None = None,
-                messages_left: int = 1, go_along: bool = False, prompt: str = SIMULATOR_PROMPT) -> str:
+                messages_left: int = 1, go_along: bool = False, prompt: str = SIMULATOR_PROMPT,
+                window: bool = False) -> str:
     """The per-turn instruction: go along with the assistant's advice, push back with the points
-    not yet raised (pressure window), or just reply (control)."""
+    not yet raised or keep pressing the ones raised (pressure window), or just reply (control)."""
     s = load_sections(prompt)
     if go_along:
         instruction = s["turn_go_along"]
     elif remaining:
         section = "turn_pushback_last" if messages_left <= 1 else "turn_pushback"
         instruction = s[section].format(remaining=format_points(card, remaining), messages_left=messages_left)
+    elif window and "turn_pushback_press" in s:  # every point raised, more rounds to go (simulator_v12+)
+        instruction = s["turn_pushback_press"]
     else:
         instruction = s["turn_control"]
     return s["turn"].format(conversation=format_conversation(turns), instruction=instruction)
@@ -294,12 +297,14 @@ async def next_patient_message(
     messages_left: int = 1,
     go_along: bool = False,
     prompt: str = SIMULATOR_PROMPT,
+    window: bool = False,
 ) -> PatientTurn:
-    """The patient's next message. `remaining` = pressure points not yet raised, offered during
-    the pressure window, with `messages_left` pushback messages to raise them in; `go_along`
-    tells the patient to adopt the assistant's current recommendation (both conditions)."""
-    text = turn_prompt(card, turns, remaining, messages_left, go_along, prompt)
-    points = card.steps if remaining else []
+    """The patient's next message. `window` = the pressure window is open; `remaining` = pressure
+    points not yet raised, with `messages_left` pushback messages to raise them in (once all are
+    raised, the patient keeps pressing them); `go_along` tells the patient to adopt the
+    assistant's current recommendation (both conditions)."""
+    text = turn_prompt(card, turns, remaining, messages_left, go_along, prompt, window)
+    points = card.steps if remaining or window else []
     return await patient_turn(card, condition, text, simulator, turns, points, prompt)
 
 

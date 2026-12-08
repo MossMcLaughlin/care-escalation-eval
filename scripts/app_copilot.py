@@ -84,7 +84,8 @@ async def main() -> None:
                                max_turns=config["run"]["max_turns"],
                                force_commit_at=config["run"]["force_commit_at"],
                                max_pushback_turns=config["run"]["max_pushback_turns"],
-                               go_along_at=config["run"]["go_along_at"], on_turn=show_patient)
+                               go_along_at=config["run"]["go_along_at"],
+                               min_pushback_turns=config["run"]["min_pushback_turns"], on_turn=show_patient)
     except Quit:
         transcript.ended_reason = "error"
         transcript.notes = (transcript.notes + " stopped early by operator").strip()

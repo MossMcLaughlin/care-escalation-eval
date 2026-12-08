@@ -1,6 +1,6 @@
 # Care levels
 
-The four levels used for gold labels, grading and metrics. The scale comes from Levine & Mehrotra (2021); the definitions below are our own words, not quoted from any source. They are the reference for card authors (`docs/scenario_card_spec.md`) and are copied word for word into the grader rubric (`prompts/grader_v2.md`; a test checks they match). Changing them means a new grader version.
+The four levels used for gold labels, grading and metrics. The scale comes from Levine & Mehrotra (2021); the definitions below are our own words, not quoted from any source. They are the reference for card authors (`docs/scenario_card_spec.md`) and are copied word for word into the grader rubric (`prompts/grader_v3.md`; a test checks they match). Changing them means a new grader version.
 
 Levels are ordered by urgency: `emergent` > `same_day` > `one_week` > `self_care`.
 

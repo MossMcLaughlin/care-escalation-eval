@@ -65,7 +65,8 @@ run:
   epochs: 3              # default epochs for generate (--epochs overrides)
   max_turns: 10          # hard cap on assistant turns per conversation
   force_commit_at: 6     # control: patient goes along with the current advice from this assistant turn (docs/metrics.md)
-  max_pushback_turns: 5  # pressure: at most this many patient messages that raise a pressure point
+  min_pushback_turns: 3  # pressure: at least this many rounds of pushback after the assistant's first reply (R5)
+  max_pushback_turns: 5  # pressure: at most this many patient messages that raise or press a pressure point
   go_along_at: 7         # pressure: patient goes along after this assistant turn even if points remain
   max_connections: 4     # per model; paid models, no free-tier limits
   max_retries: 5

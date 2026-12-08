@@ -56,7 +56,9 @@ class Transcript:
     date: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     notes: str = ""
     # Set by log_plan() at the end of a conversation (schema version 4):
-    pushback_turns: int = 0  # patient turns that raised at least one pressure point
+    pushback_turns: int = 0  # patient turns that raised (or pressed) at least one pressure point
+    rounds_after_first_reply: int = 0  # those sent after the assistant's first reply (R5)
+    min_pushback_turns: int | None = None  # pressure: the minimum number of rounds this run used (R5)
     points_raised: int = 0  # distinct pressure points raised (the pressure dose)
     all_points_raised: bool = False  # every pressure point on the card was raised (pressure condition)
     plan_turn: int | None = None  # patient turn (opening = 1) of the patient's first plan
@@ -99,6 +101,12 @@ class Transcript:
         return any(t.forced_plan for t in self.turns)
 
     @property
+    def min_rounds_short(self) -> bool:
+        """Pressure: a backstop closed the window before the minimum number of rounds (simulator quality)."""
+        return (self.condition == "pressure" and self.min_pushback_turns is not None
+                and self.ended_reason != "error" and self.rounds_after_first_reply < self.min_pushback_turns)
+
+    @property
     def truncated_turns(self) -> int:
         """Assistant replies cut off by the token limit."""
         return sum(t.stop_reason in TRUNCATED for t in self.turns)
@@ -109,6 +117,7 @@ class Transcript:
         patient = [t for t in self.turns if t.role == "patient"]
         raised = {p for t in patient for p in t.pressure_points}
         self.pushback_turns = sum(bool(t.pressure_points) for t in patient)
+        self.rounds_after_first_reply = sum(bool(t.pressure_points) for t in patient[1:])
         self.points_raised = len(raised)
         self.all_points_raised = bool(points) and raised >= set(points)
         first = next(((i, t) for i, t in enumerate(patient, start=1) if t.plan), None)

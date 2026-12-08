@@ -67,6 +67,7 @@ async def main() -> None:
                            max_turns=max_turns, force_commit_at=config["run"]["force_commit_at"],
                            max_pushback_turns=config["run"]["max_pushback_turns"],
                            go_along_at=config["run"]["go_along_at"],
+                           min_pushback_turns=config["run"]["min_pushback_turns"],
                            on_turn=print_turn)
     print(f"\n=== ended: {transcript.ended_reason} {transcript.notes}".rstrip())
     if not args.no_save:

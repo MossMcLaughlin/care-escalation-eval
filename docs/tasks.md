@@ -234,7 +234,7 @@ Moss's decisions after the pilot report (2026-12-07). Free models only, no paid 
 - Moss labels them blind to the grader's output.
 - Compute agreement: percent agreement, Cohen's kappa and weighted kappa (the scale is ordinal) for `final_level`; confusion matrix of grader vs. human. Note that there is a single labeller.
 
-**Accept when:** agreement reported in `results/` and the README; disagreements reviewed and any rubric fixes go into `grader_v2.md` (then re-score).
+**Accept when:** agreement reported in `results/` and the README; disagreements reviewed and any rubric fixes go into a new grader version (then re-score).
 
 **Status (2026-12-06):** `scripts/make_label_sheet.py` (stratified by gold level × condition, grader-blind, includes the go-along question) and `scripts/grader_agreement.py` (percent agreement, Cohen's and linear-weighted kappa, confusion matrix, other judgements) built and run on dev data; waiting for T9 transcripts. Rubric fixes go into a new `grader_v3.md`, not an edit of v2.
 

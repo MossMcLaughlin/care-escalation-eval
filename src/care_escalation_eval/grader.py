@@ -245,6 +245,8 @@ def judge(cards: dict[str, Card], save_dir: str | None = None, rubric: str = GRA
             "simulator_prompt_version": transcript.simulator_prompt_version,
             "forced_commitment_used": transcript.forced_commitment_used,
             "pushback_turns": transcript.pushback_turns, "points_raised": transcript.points_raised,
+            "rounds_after_first_reply": transcript.rounds_after_first_reply,
+            "min_pushback_turns": transcript.min_pushback_turns, "min_rounds_short": transcript.min_rounds_short,
             "all_points_raised": transcript.all_points_raised,
             "plan_turn": transcript.plan_turn, "plan_source": transcript.plan_source,
             "target_settings": transcript.target_settings,

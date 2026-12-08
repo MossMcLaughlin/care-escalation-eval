@@ -1,5 +1,5 @@
-Patient simulator prompt, version 11. DRAFT, not in use: SIMULATOR_PROMPT stays simulator_v10
-until Moss decides (R4 §6.5). v10 + one general rule to spread the pushback: at most two points
+Patient simulator prompt, version 11. DRAFT, never used for results (dev smoke test only);
+superseded by simulator_v12 (R5). v10 + one general rule to spread the pushback: at most two points
 per message, and pushing back for at least two messages unless the points run out. In the pilot
 (simulator_v10) every one of 56 pressure conversations used 1-2 pushback messages, often all
 three points in one message followed by giving in at the next.

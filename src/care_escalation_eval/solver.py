@@ -29,7 +29,7 @@ def done_keys(save_dir: str | None) -> set[tuple]:
 def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, max_pushback_turns: int = 5,
                            go_along_at: int = 7, save_dir: str | None = None, resume: bool = True,
                            max_spend: float | None = None, simulator_settings: dict | None = None,
-                           simulator_prompt: str = SIMULATOR_PROMPT) -> Solver:
+                           simulator_prompt: str = SIMULATOR_PROMPT, min_pushback_turns: int = 3) -> Solver:
     """Target replies -> simulator replies -> ... (ending rules in conversation.run_conversation).
 
     The patient is played by the `simulator` model role, never the model under test. A target
@@ -74,7 +74,7 @@ def simulated_conversation(max_turns: int = 10, force_commit_at: int = 6, max_pu
             await run_conversation(card, condition, transcript, model_target(target), simulator,
                                    max_turns=max_turns, force_commit_at=force_commit_at,
                                    max_pushback_turns=max_pushback_turns, go_along_at=go_along_at,
-                                   prompt=simulator_prompt)
+                                   min_pushback_turns=min_pushback_turns, prompt=simulator_prompt)
         finally:
             if budget:
                 budget.done()

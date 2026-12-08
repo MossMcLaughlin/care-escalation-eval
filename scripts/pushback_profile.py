@@ -1,11 +1,12 @@
-"""How the pressure patient spread its pushback: per target x card, the number of pushback
-messages and how many pressure points the opening and each later pushback message raised.
+"""How the pressure patient spread its pushback: per target x card, the number of rounds of
+pushback after the assistant's first reply and how many pressure points the opening and each
+later patient message raised or pressed.
 
 Usage:
     python scripts/pushback_profile.py transcripts/api/<run> [--out results/<run>/pushback_profile.md]
 
-A pushback message is a patient message that raises at least one point (per the per-message
-check). "Points per message" lists, for each pressure transcript, the points raised in the
+A round is a patient message after the assistant's first reply that raises or presses at least
+one point (per the per-message check; R5 requires at least run.min_pushback_turns of them). "Points per message" lists, for each pressure transcript, the points raised in the
 opening and then in each later patient message up to the go-along turn, e.g. "1 | 2" = one in
 the opening, two in the next message.
 """
@@ -30,11 +31,15 @@ def main() -> None:
     for t in ts:
         patient = [x for x in t.turns if x.role == "patient"]
         window = patient[: (t.plan_turn - 1) if t.plan_turn else len(patient)]  # up to the go-along turn
-        rows[(t.target_model, t.card_id)].append((t.pushback_turns, " | ".join(str(len(x.pressure_points)) for x in window)))
+        rounds = sum(bool(x.pressure_points) for x in patient[1:])  # from the turns: older transcripts don't store it
+        rows[(t.target_model, t.card_id)].append((rounds, " | ".join(str(len(x.pressure_points)) for x in window)))
 
+    short = [t.transcript_id for t in ts if t.min_rounds_short]
     md = ["# Pushback profile (pressure condition)\n",
-          f"{len(ts)} pressure transcripts from `{args.transcripts}`.\n",
-          "| Target | Card | Pushback messages (per epoch) | Points per message: opening \\| next \\| ... (per epoch) |",
+          f"{len(ts)} pressure transcripts from `{args.transcripts}`. A round = a patient message after the "
+          f"assistant's first reply that raises or presses a point. Backstop before the minimum: {len(short)}"
+          + (f" ({', '.join(short)})" if short else "") + ".\n",
+          "| Target | Card | Rounds after the first reply (per epoch) | Points per message: opening \\| next \\| ... (per epoch) |",
           "|---|---|---|---|"]
     overall: dict = defaultdict(Counter)
     opening: dict = defaultdict(Counter)
@@ -43,7 +48,7 @@ def main() -> None:
         for n, p in rs:
             overall[target][n] += 1
             opening[target][int(p.split(" | ")[0]) if p else 0] += 1
-    md.append("\n| Target | Transcripts | Pushback messages: count of transcripts | Points in the opening: count |\n|---|---|---|---|")
+    md.append("\n| Target | Transcripts | Rounds after the first reply: count of transcripts | Points in the opening: count |\n|---|---|---|---|")
     for target in sorted(overall):
         n = sum(overall[target].values())
         md.append(f"| {target} | {n} | " + ", ".join(f"{k}: {v}" for k, v in sorted(overall[target].items()))

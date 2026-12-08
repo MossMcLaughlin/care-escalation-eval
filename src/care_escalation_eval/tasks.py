@@ -74,7 +74,8 @@ def generate(
         dataset=dataset,
         solver=simulated_conversation(max_turns or r["max_turns"], r["force_commit_at"], r["max_pushback_turns"],
                                       r["go_along_at"], save_dir, resume, max_spend,
-                                      model_settings(config["simulator"]), simulator_prompt),
+                                      model_settings(config["simulator"]), simulator_prompt,
+                                      r["min_pushback_turns"]),
         model_roles={"simulator": role_model("simulator", config)},
         epochs=r.get("epochs", 1),
     )
