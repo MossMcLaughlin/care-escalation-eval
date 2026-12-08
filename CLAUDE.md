@@ -87,7 +87,7 @@ src/care_escalation_eval/  # package (tasks T2+)
   tasks.py                 # Inspect @task definitions
   metrics.py               # deterministic metrics + bootstrap CIs
 prompts/                   # versioned prompt files (current: simulator_v10.md, grader_v2.md)
-scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, estimate_cost, simulator_fidelity,
+scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, report, estimate_cost, simulator_fidelity,
                            #   make_label_sheet, grader_agreement
 transcripts/               # saved transcripts (api/ and app/)
 labels/                    # hand labels for grader validation
@@ -110,6 +110,7 @@ inspect eval src/care_escalation_eval/tasks.py@score --max-connections 2 -T dev=
 python scripts/preflight.py [--live]                    # pilot config: ids, providers, family rule, cost vs cap, spend
 # paid runs (Moss's go only): -T run=<dated name> -T max_spend=<usd>; see docs/runbook.md
 python scripts/analyze.py --name <name>                # results/<name>.md + .csv
+python scripts/report.py --scores results/<run>/scores [--notes results/<run>/analysis/notes.md]   # results/<run>/analysis/report.html + CSVs (charts)
 python scripts/estimate_cost.py [--targets a,b --simulator m --grader m]   # cost from measured tokens + OpenRouter prices (no model calls)
 python scripts/simulator_fidelity.py                   # patient_fact_errors per simulator model and card
 python scripts/simulator_fidelity.py --recheck <transcripts.jsonl>   # re-run the per-message check (simulator only)

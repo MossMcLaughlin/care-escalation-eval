@@ -12,6 +12,12 @@ Template for each session:
 **Needs you:** e.g. read 5 test transcripts in transcripts/api/; add OPENROUTER_API_KEY to .env
 -->
 
+## Session 2026-12-07: analysis report template
+
+**Completed:** `scripts/report.py` (new): one command rebuilds a chart report from any run's score files; built for the pilot at `results/pilot_2026-12-07/analysis/report.html` (+ `transcripts.csv`, `card_shift.csv`, `pushback_responses.csv`). No model calls. `notes.md` next to it holds the written reading of the run, shown at the top of the page.
+**Please confirm:** the two decisions of this date on the report (docs/decisions.md), in particular whether any exploratory view (urgency shift, per-message response, by pressure type) should enter metrics.md.
+**Needs you:** run `python scripts/report.py --scores results/pilot_2026-12-07/scores --notes results/pilot_2026-12-07/analysis/notes.md` once in your venv to confirm it runs there (it was built and run on a copy of the same files); commit when happy.
+
 ## Session 2026-12-07 (R4 §5–§6): the pilot
 
 **Status:** the pilot was run on `simulator_v10`. **Spend: $5.669 of the $6.00 limit** (key usage $3.4159 → $9.0853; `results/spend_log.csv`). **Account credit left: $0.91.**
