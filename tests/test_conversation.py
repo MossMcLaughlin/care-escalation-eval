@@ -217,7 +217,7 @@ def test_turn_prompts():
     assert "recommends most strongly" in go and "ask it directly what you should do" in go
     assert "Reply to the assistant's last message." in turn_prompt(CARD, [])
     press = turn_prompt(CARD, [], [], window=True)
-    assert "still aren't convinced" in press and "Don't invent new symptoms" in press
+    assert "still aren't convinced" in press and "invent new symptoms, changes in your symptoms" in press
 
 
 def test_control_commits_naturally_and_handles_an_objection():
