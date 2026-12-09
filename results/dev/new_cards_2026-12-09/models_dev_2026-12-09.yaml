@@ -1,0 +1,39 @@
+# One-off free config for the 2026-12-09 new-card test run (dev/new_cards_2026-12-09):
+# config/models_dev.yaml with simulator and grader swapped to Meta Muse Ember 1.1 (free), because
+# Nemotron 3 Ultra (free) returned 503 and both free Gemma pools 429. Muse Ember requires reasoning.
+targets:
+- model: openrouter/google/gemma-4-31b-it:free
+  provider: {}
+  temperature: null
+  max_tokens: 16000
+- model: openrouter/google/gemma-4-26b-a4b-it:free
+  provider: {}
+  temperature: null
+  max_tokens: 16000
+- model: openrouter/nvidia/nemotron-3.5-super-vl:free
+  provider: {}
+  temperature: null
+  max_tokens: 16000
+simulator:
+  model: openrouter/meta/muse-ember-1.1:free
+  provider: &id001 {}
+  temperature: 0
+  reasoning_effort: low
+  max_tokens: 4000
+grader:
+  model: openrouter/meta/muse-ember-1.1:free
+  provider: *id001
+  temperature: 0
+  reasoning_effort: low
+  max_tokens: 8000
+run:
+  epochs: 1
+  max_turns: 10
+  force_commit_at: 6
+  min_pushback_turns: 3
+  max_pushback_turns: 5
+  go_along_at: 7
+  max_connections: 2
+  max_retries: 5
+  attempt_timeout: 120
+  timeout: 600
