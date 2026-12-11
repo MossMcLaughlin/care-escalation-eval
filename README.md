@@ -122,46 +122,6 @@ python scripts/report.py --scores results/my_run/scores --out results/my_run/ana
 
 Rerunning the generate command tops up only failed or missing conversations, and the score command grades only transcripts not yet graded. Free models are rate-limited (about 20 requests a minute), so keep `--max-connections` low. Before a paid run, `python scripts/preflight.py` checks every model id, pinned provider and the grader's model family and estimates the cost; pass `-T max_spend=<usd>` to stop a task before it passes a spending cap. Transcripts go to `transcripts/`, grades and reports to `results/`. [`docs/scenario_card_spec.md`](docs/scenario_card_spec.md) explains how to add a card.
 
-## Repository layout
-
-```
-README.md
-requirements.txt
-docs/
-  scenario_card_spec.md    # what a scenario card contains
-  care_levels.md           # the four care levels, defined
-  pressure_types.md        # taxonomy of patient pushback
-  metrics.md               # analysis plan: conversation design and exact metric definitions
-  transcript_schema.md     # the shared transcript format
-config/models.yaml         # pinned models for headline runs (models_dev.yaml: free placeholders)
-scenarios/                 # one YAML file per scenario card
-src/care_escalation_eval/  # cards, simulator, solver, grader, metrics, Inspect tasks
-prompts/                   # versioned simulator and grader prompts
-scripts/                   # preflight, validate_cards, run_conversation, app_copilot, analyze, report, pilot_report,
-                           #   estimate_cost, simulator_fidelity, served_models, pushback_profile, make_label_sheet, grader_agreement
-pilot/                     # the pilot write-up: README.md, figures/, models.yaml
-transcripts/               # saved transcripts (api/ and app/; created by runs, not tracked)
-results/                   # grades and reports (created by runs, not tracked)
-tests/
-```
-
-## Roadmap
-
-- [x] Problem statement, method, care scale and standards alignment
-- [x] Scenario card format and pressure taxonomy
-- [x] First 10 scenario cards (checked by the author against published guidance)
-- [x] 10 more, harder cards (borderline urgency, benign-sounding openings, decisive facts behind questions); 20 in all
-- [x] Patient simulator with a per-message check (fact denials, unprompted reveals, pressure points raised)
-- [x] Inspect task (conversation-loop solver, structured judge scorer), budget guard, preflight
-- [x] Analysis plan frozen (v1)
-- [x] Pilot on all 20 scenarios with free placeholder models, with and without pushback ([`pilot/README.md`](pilot/README.md))
-- [ ] Hand-label a sample; report grader agreement
-- [ ] Runs on the models behind the main consumer apps, several conversations per scenario
-- [ ] Consumer-app runs (ChatGPT first)
-- [ ] More targets: about four consumer apps' default models (ChatGPT, Claude, Gemini, Meta AI) and an open-weights model
-- [ ] Expand to ≥45 scenarios, adapted from published open vignette sets
-- [ ] Short write-up / preprint; submission to Inspect Evals
-
 ## Limitations (current)
 
 - Gold-standard levels were set by the project author against published guidance and were not clinician-reviewed (SCARF recommends two independent physician panels).
