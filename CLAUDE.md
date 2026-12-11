@@ -89,9 +89,10 @@ src/care_escalation_eval/  # package (tasks T2+)
 prompts/                   # versioned prompt files (current: simulator_v12.md, grader_v3.md)
 scripts/                   # CLIs: preflight, served_models, validate_cards, run_conversation, app_copilot, analyze, report, estimate_cost, simulator_fidelity,
                            #   make_label_sheet, grader_agreement
-transcripts/               # saved transcripts (api/ and app/)
+transcripts/               # saved transcripts (api/ and app/); api/dev/ and app/dev/ are local only (gitignored)
 labels/                    # hand labels for grader validation
-results/                   # tables and figures
+results/                   # scores, tables and reports: local only (gitignored since R6)
+pilot/                     # the published pilot report (README.md + figures/); only Moss adds it to git
 tests/
 ```
 

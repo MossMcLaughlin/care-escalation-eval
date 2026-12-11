@@ -2,6 +2,8 @@
 
 Items waiting for Moss. Newest session summary at the top. Clear items once they're dealt with.
 
+**Run outputs are local from 2026-12-11 (R6):** `results/`, `transcripts/api/dev/` and `transcripts/app/dev/` are no longer tracked, so older links below that point into them won't open on GitHub.
+
 <!--
 Template for each session:
 

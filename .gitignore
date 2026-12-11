@@ -19,3 +19,10 @@ logs/
 
 # Handoffs from the planning chat (disposable inboxes, never committed)
 handoffs/
+
+# Run outputs stay local (R6, 2026-12-11): scores, reports and dev transcripts. The published
+# report lives in pilot/; the paid pilot and fidelity transcripts stay tracked.
+results/
+transcripts/api/dev/
+transcripts/app/dev/
+.idea/

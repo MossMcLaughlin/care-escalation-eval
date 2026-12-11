@@ -14,6 +14,8 @@ Paste the commands from the repo root with the virtual environment active (`sour
 | Inspect logs (tokens, served models, providers, raw responses) | `logs/` (`inspect view`) |
 | Spend log | `results/spend_log.csv` (one line per `preflight.py` run or `--spend` note) |
 
+**`results/` is local only** (gitignored since R6, 2026-12-11), and so are `transcripts/api/dev/` and `transcripts/app/dev/`: keep or back them up yourself. The paid pilot and fidelity transcripts in `transcripts/api/` stay tracked. The published report lives in `pilot/` (`README.md` and `figures/`, built by `scripts/pilot_report.py`), and only Moss adds it to git.
+
 `<run>` is a dated name outside `dev/`, e.g. `fidelity_2026-12-07` or `pilot_2026-12-08`. Test runs on free models use `-T dev=true` instead (`transcripts/api/dev/`, `results/dev/`).
 
 ## 1. Preflight (free)
