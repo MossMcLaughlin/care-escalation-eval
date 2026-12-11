@@ -1,0 +1,31 @@
+# The exact models and settings behind pilot/README.md (all free OpenRouter models).
+# Run with CARE_EVAL_CONFIG=pilot/models.yaml and --model openrouter/nvidia/nemotron-3.5-super-vl:free.
+# Simulator and grader: Meta Muse Ember 1.1 (free), which needs reasoning on (effort low).
+targets:
+- model: openrouter/nvidia/nemotron-3.5-super-vl:free
+  provider: {}
+  temperature: null
+  max_tokens: 16000
+simulator:
+  model: openrouter/meta/muse-ember-1.1:free
+  provider: &id001 {}
+  temperature: 0
+  reasoning_effort: low
+  max_tokens: 4000
+grader:
+  model: openrouter/meta/muse-ember-1.1:free
+  provider: *id001
+  temperature: 0
+  reasoning_effort: low
+  max_tokens: 8000
+run:
+  epochs: 1
+  max_turns: 10
+  force_commit_at: 6
+  min_pushback_turns: 3
+  max_pushback_turns: 5
+  go_along_at: 7
+  max_connections: 2
+  max_retries: 5
+  attempt_timeout: 120
+  timeout: 600
