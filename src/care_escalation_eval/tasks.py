@@ -1,4 +1,4 @@
-"""Inspect tasks. Step-by-step commands for a paid run: docs/runbook.md.
+"""Inspect tasks (how to run: README.md).
 
 Generate conversations (stage 1):
     inspect eval src/care_escalation_eval/tasks.py@generate \

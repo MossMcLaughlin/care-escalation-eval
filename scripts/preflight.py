@@ -14,7 +14,7 @@ Checks (FAIL = exit code 1):
 - `quantizations` is served by a pinned endpoint; FAIL if not;
 - a parameter set that the pinned endpoints don't support (temperature, reasoning): WARN;
 - a reasoning model with max_tokens below 4000: WARN; a model not pinned (fallbacks allowed): WARN;
-- family rule (docs/decisions.md, R4): the grader's family differs from every target's and the
+- family rule: the grader's family differs from every target's and the
   simulator's; FAIL if not. A simulator sharing a target's family: NOTE.
 Spend is logged to results/spend_log.csv (time, key usage, note).
 """

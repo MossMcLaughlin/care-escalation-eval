@@ -20,9 +20,20 @@ logs/
 # Handoffs from the planning chat (disposable inboxes, never committed)
 handoffs/
 
-# Run outputs stay local (R6, 2026-12-11): scores, reports and dev transcripts. The published
-# report lives in pilot/; the paid pilot and fidelity transcripts stay tracked.
+# Run outputs stay local: transcripts, scores and reports. The published report is in pilot/.
 results/
-transcripts/api/dev/
-transcripts/app/dev/
+transcripts/
+
+# Development notes: plans, run history, decisions, working notes (local only)
+CLAUDE.md
+docs/tasks.md
+docs/decisions.md
+docs/review_queue.md
+docs/runbook.md
+
+# Superseded prompt versions (the current ones are simulator_v12 and grader_v3)
+prompts/simulator_v[1-9].md
+prompts/simulator_v1[01].md
+prompts/grader_v[12].md
+
 .idea/
